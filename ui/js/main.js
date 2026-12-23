@@ -1,0 +1,381 @@
+// ตัวโปรแกรม: เปิด/บันทึก คำสั่ง คีย์ลัด และเชื่อมส่วนต่าง ๆ เข้าด้วยกัน
+import * as G from './geom.js';
+import * as E from './edit.js';
+import {SvgDoc, SvgError, SVG, SHAPES, graphicChildren, isContainer, leaves, getProp, documentColors, setHref} from './doc.js';
+import {Stage} from './stage.js';
+import {Tools} from './tools.js';
+import {Panel, typeName} from './panel.js';
+import {exportDialog, areas} from './exporter.js';
+import {h, icon, iconBtn, toast, menu, popover, closePop, dialog, dialogOpen, ask, numField, chips} from './ui.js';
+import {go, rt} from './bridge.js';
+import {getDecl, setDecl} from './color.js';
+import {t, setLang, getLang} from './i18n.js';
+
+const $ = id => document.getElementById(id);
+const DEFAULTS = {theme: 'system', lang: '', recent: [], snap: true, lockRatio: true, scaleStroke: true, fill: '#2563eb', stroke: 'none', lastStroke: '#1c2230', bg: 'white', export: {}};
+const TOOLS = [['select', 'mouse-pointer-2', 'เลือก', 'V'], ['node', 'spline', 'แก้จุด', 'N'], ['pen', 'pen-tool', 'ปากกา', 'P'], ['rect', 'square', 'สี่เหลี่ยม', 'R'],
+  ['ellipse', 'circle', 'วงรี', 'E'], ['line', 'slash', 'เส้นตรง', 'L'], ['text', 'type', 'ข้อความ', 'T']];
+
+class App {
+  constructor() { this.doc = null; this.sel = []; this.scope = null; this.set = {...DEFAULTS}; this.fonts = []; this.file = null; this.busy = false; }
+
+  async start() {
+    const s = await go.Startup();
+    try { this.set = {...DEFAULTS, ...JSON.parse(s.settings || '{}')}; } catch { /* ใช้ค่าเริ่มต้น */ }
+    this.version = s.version;
+    setLang(this.set.lang || s.lang);
+    this.theme();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.theme());
+    this.stage = new Stage($('stage')); this.tools = new Tools(this); this.panel = new Panel(this, $('panel'));
+    this.layout();
+    addEventListener('keydown', e => this.key(e));
+    addEventListener('keyup', e => { if (e.code === 'Space') { this.tools.space = false; this.stage.pad.classList.remove('grab'); } });
+    addEventListener('blur', () => { this.tools.space = false; this.stage.pad.classList.remove('grab'); });
+    addEventListener('paste', e => this.pasteImage(e));
+    addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => e.preventDefault());
+    rt.EventsOn('close-request', () => this.quit());
+    rt.OnFileDrop((x, y, paths) => this.dropped(paths), false);
+    go.Fonts().then(f => { this.fonts = f || []; if (this.sel.length) this.panel.refresh(); });
+    if (s.file) await this.openPath(s.file);
+    if (!this.doc) this.welcome();
+    document.body.classList.add('ready');
+  }
+  theme() {
+    const dark = this.set.theme === 'dark' || (this.set.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  }
+  saveSettings() { clearTimeout(this.setT); this.setT = setTimeout(() => go.SaveSettings(JSON.stringify(this.set)), 200); }
+
+  // ---------------------------------------------------------- โครงหน้าจอ
+  layout() {
+    const bar = (id, ic, label, key) => { const b = iconBtn(ic, t(label) + (key ? ` (${key})` : ''), () => this.run(id)); b.dataset.cmd = id; return b; };
+    const sep = () => h('span', {class: 'sep'});
+    $('header').replaceChildren(
+      h('img', {src: 'icon.svg', alt: '', class: 'logo'}), h('div', {class: 'file'}, h('b', {id: 'fname'}), h('small', {id: 'fpath'})),
+      h('div', {class: 'actions'}, bar('undo', 'undo-2', 'ย้อน', 'Ctrl+Z'), bar('redo', 'redo-2', 'ทำซ้ำ', 'Ctrl+Shift+Z'), sep(),
+        bar('duplicate', 'copy', 'ทำสำเนา', 'Ctrl+D'), bar('delete', 'trash-2', 'ลบ', 'Delete'), bar('group', 'group', 'รวมกลุ่ม', 'Ctrl+G'), bar('ungroup', 'ungroup', 'แยกกลุ่ม', 'Ctrl+Shift+G'), sep(),
+        bar('flipx', 'flip-horizontal-2', 'กลับซ้ายขวา'), bar('flipy', 'flip-vertical-2', 'กลับบนล่าง'), bar('rot', 'rotate-cw', 'หมุน 90°'), sep(),
+        bar('unite', 'squares-unite', 'รวมรูปทรง', 'Ctrl+U'), bar('subtract', 'squares-subtract', 'เจาะรูปล่างด้วยรูปบน', 'Ctrl+J'), bar('intersect', 'squares-intersect', 'เก็บเฉพาะส่วนที่ซ้อนกัน', 'Ctrl+K')),
+      h('div', {class: 'main-btns'}, h('button', {type: 'button', class: 'btn', onclick: () => this.run('open')}, icon('folder-open', 18), t('เปิด')),
+        h('button', {type: 'button', class: 'btn', 'data-cmd': 'save', onclick: () => this.run('save')}, icon('save', 18), t('บันทึก')),
+        h('button', {type: 'button', class: 'btn primary', 'data-cmd': 'export', onclick: () => this.run('export')}, icon('image-down', 18), t('ส่งออก')),
+        iconBtn('ellipsis', t('เมนู'), e => this.mainMenu(e.currentTarget))));
+    $('tools').replaceChildren(...TOOLS.map(([id, ic, label, key]) => { const b = iconBtn(ic, `${t(label)} (${key})`, () => { if (this.doc) this.tools.set(id); }); b.dataset.tool = id; return b; }),
+      h('span', {class: 'hsep'}), iconBtn('image-plus', t('แทรกรูปภาพ'), () => this.run('image')));
+    $('status').replaceChildren(h('span', {id: 'sinfo'}), h('span', {class: 'grow'}),
+      h('button', {type: 'button', class: 'link', id: 'bgbtn', title: t('พื้นหลังของจอ ไม่เกี่ยวกับไฟล์'), onclick: () => { const o = ['white', 'checker', 'dark']; this.set.bg = o[(o.indexOf(this.set.bg) + 1) % 3]; this.saveSettings(); this.onview(); }}),
+      h('button', {type: 'button', class: 'link', id: 'snapbtn', onclick: () => { this.set.snap = !this.set.snap; this.saveSettings(); this.onview(); }}),
+      iconBtn('zoom-out', t('ซูมออก') + ' (Ctrl+-)', () => this.run('zoomout')), h('button', {type: 'button', class: 'link zoom', id: 'zoom', title: t('ขนาดจริง') + ' (Ctrl+1)', onclick: () => this.run('zoom1')}),
+      iconBtn('zoom-in', t('ซูมเข้า') + ' (Ctrl+=)', () => this.run('zoomin')), iconBtn('maximize', t('พอดีจอ') + ' (Ctrl+0)', () => this.run('fit')));
+    this.refresh(); this.onview();
+  }
+  mainMenu(a) {
+    const th = this.set.theme, setTheme = v => { this.set.theme = v; this.theme(); this.saveSettings(); };
+    menu(a, [{icon: 'file-plus-2', label: t('ไฟล์ใหม่'), key: 'Ctrl+N', run: () => this.run('new')}, {icon: 'save', label: t('บันทึกเป็น…'), key: 'Ctrl+Shift+S', disabled: !this.doc, run: () => this.run('saveas')},
+      {icon: 'image-plus', label: t('แทรกรูปภาพ…'), disabled: !this.doc, run: () => this.run('image')}, '-',
+      {icon: 'sun', label: t('ธีมสว่าง'), on: th === 'light', run: () => setTheme('light')}, {icon: 'moon', label: t('ธีมมืด'), on: th === 'dark', run: () => setTheme('dark')}, {icon: 'monitor', label: t('ธีมตามระบบ'), on: th === 'system', run: () => setTheme('system')}, '-',
+      {icon: 'languages', label: getLang() === 'th' ? 'English' : 'ภาษาไทย', run: () => { this.set.lang = getLang() === 'th' ? 'en' : 'th'; setLang(this.set.lang); this.saveSettings(); this.layout(); if (!this.doc) this.welcome(); }},
+      {icon: 'keyboard', label: t('คีย์ลัด'), key: 'F1', run: () => this.run('help')}, {icon: 'info', label: t('เกี่ยวกับ'), run: () => this.about()}]);
+  }
+  contextMenu(x, y) {
+    const a = h('span'); a.getBoundingClientRect = () => ({left: x, right: x, top: y, bottom: y - 6, width: 0, height: 0});
+    const one = this.sel.length === 1 ? this.sel[0] : null, I = (id, ic, label, key, disabled) => ({icon: ic, label: t(label), key, disabled, run: () => this.run(id)});
+    menu(a, [I('cut', 'scissors', 'ตัด', 'Ctrl+X'), I('copy', 'copy', 'คัดลอก', 'Ctrl+C'), I('paste', 'file-plus-2', 'วาง', 'Ctrl+V'), I('duplicate', 'copy', 'ทำสำเนา', 'Ctrl+D'), '-',
+      I('front', 'bring-to-front', 'หน้าสุด', 'Ctrl+Shift+]'), I('back', 'send-to-back', 'หลังสุด', 'Ctrl+Shift+['), '-',
+      I('group', 'group', 'รวมกลุ่ม', 'Ctrl+G'), I('ungroup', 'ungroup', 'แยกกลุ่ม', 'Ctrl+Shift+G', !this.sel.some(E.canUngroup)),
+      ...(one && SHAPES.has(one.localName) ? [I('nodes', 'spline', 'แก้จุด', 'N')] : []), '-', I('export', 'image-down', 'ส่งออก…', 'Ctrl+E'), I('delete', 'trash-2', 'ลบ', 'Delete')]);
+  }
+  refresh() {
+    const on = !!this.doc, n = this.sel.length, shapes = this.sel.length > 1 && this.sel.every(e => SHAPES.has(e.localName));
+    const can = {undo: on && (this.doc.undoStack.length > 0), redo: on && this.doc.redoStack.length > 0, duplicate: n, delete: n, group: n > 0, ungroup: this.sel.some(E.canUngroup),
+      flipx: n, flipy: n, rot: n, unite: shapes, subtract: shapes, intersect: shapes, save: on, export: on};
+    for (const [k, v] of Object.entries(can)) for (const b of document.querySelectorAll(`#header [data-cmd="${k}"]`)) b.disabled = !v;
+    document.body.classList.toggle('empty', !on);
+    const name = this.file ? this.file.name : t('ยังไม่ได้ตั้งชื่อ'), dirty = on && this.doc.dirty;
+    $('fname').textContent = on ? (dirty ? '● ' : '') + name : 'Laisen'; $('fpath').textContent = on ? (this.file ? this.file.path : t('ยังไม่ได้บันทึก')) : t('โปรแกรมแก้ไข SVG');
+    $('fpath').title = this.file ? this.file.path : '';
+    rt.WindowSetTitle(on ? `${dirty ? '● ' : ''}${name} - Laisen` : 'Laisen');
+    if (this.wasDirty !== dirty) { this.wasDirty = dirty; go.SetDirty(dirty); }
+    if (on) this.panel.refresh();
+    for (const b of $('tools').querySelectorAll('[data-tool]')) b.classList.toggle('on', on && b.dataset.tool === this.tools.name);
+  }
+  onview() {
+    if (!$('zoom')) return;
+    $('zoom').textContent = this.doc ? Math.round(this.stage.z * 100) + '%' : '';
+    $('bgbtn').textContent = {white: t('พื้นขาว'), checker: t('พื้นโปร่งใส'), dark: t('พื้นมืด')}[this.set.bg];
+    $('snapbtn').textContent = this.set.snap ? t('จับแนว: เปิด') : t('จับแนว: ปิด');
+    this.stage.page.className = 'page ' + this.set.bg;
+    if (this.doc) { const {w, h: hh} = this.doc.size; $('sinfo').textContent = `${G.fmt(w, 2)} × ${G.fmt(hh, 2)} px` + (this.sel.length ? ' · ' + t('เลือก {n} ชิ้น', {n: this.sel.length}) : ''); }
+  }
+  onlive() { this.panel.onlive(); }
+  ontool() { this.refresh(); }
+  onnodes() { this.panel.refresh(); }
+
+  // ---------------------------------------------------------- การเลือก
+  homeScope() {
+    let s = this.doc.root;
+    for (let k = 0; k < 20; k++) { const c = graphicChildren(s); if (c.length === 1 && c[0].localName === 'g' && graphicChildren(c[0]).length > 1) s = c[0]; else break; }
+    return s;
+  }
+  clean() {
+    this.sel = this.sel.filter(e => this.doc.root.contains(e));
+    if (!this.scope || !this.doc.root.contains(this.scope)) this.scope = this.homeScope();
+  }
+  select(els, quiet = false) {
+    this.sel = [...els]; this.clean();
+    if (this.tools.name === 'node') { const e = this.sel.length === 1 ? this.sel[0] : null; if (!this.tools.edit || this.tools.edit.el !== e) this.tools.edit = null; }
+    if (quiet) return;
+    this.refresh(); this.tools.draw(); this.onview();
+  }
+  angle() {
+    if (this.sel.length !== 1) return 0;
+    const m = E.toRoot(this.doc, this.sel[0]); if (!m) return 0;
+    const a = Math.atan2(m[1], m[0]) * 180 / Math.PI;
+    return Math.round(a * 100) / 100 || 0;
+  }
+  visible(el) { return getProp(this.doc, el, 'display') !== 'none'; }
+  toggleVisible(el) {
+    const vis = this.visible(el), st = el.getAttribute('style');
+    if (vis) { if (st && getDecl(st, 'display') !== null) el.setAttribute('style', setDecl(st, 'display', 'none')); else el.setAttribute('display', 'none'); this.sel = this.sel.filter(e => e !== el); }
+    else {
+      if (st && getDecl(st, 'display') !== null) { const n = setDecl(st, 'display', null); if (n) el.setAttribute('style', n); else el.removeAttribute('style'); }
+      el.removeAttribute('display'); this.doc.flush();
+      if (!this.visible(el)) el.setAttribute('style', setDecl(el.getAttribute('style'), 'display', 'inline'));
+    }
+    this.doc.commit();
+  }
+  label(el) {
+    const own = [...el.attributes].find(a => a.localName === 'label'), id = el.getAttribute('id');
+    if (own && own.value) return own.value;
+    if (el.localName === 'text') return el.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) || typeName(el);
+    return id || typeName(el);
+  }
+  areas() { return areas(this); }
+  colors() { return documentColors(this.doc).map(c => c.hex).filter(c => c[0] === '#'); }
+  // ค่าเริ่มต้นของชิ้นใหม่
+  strokeSize() { const m = Math.max(this.doc.size.box.width, this.doc.size.box.height); return m <= 64 ? m / 12 : Math.max(1, Math.round(m / 128)); }
+  textSize() { const m = Math.min(this.doc.size.box.width, this.doc.size.box.height); return m <= 64 ? +(m / 4).toFixed(1) : Math.max(8, Math.round(m / 12)); }
+  shapePaint() { return this.set.fill === 'none' && this.set.stroke === 'none' ? {fill: '#2563eb'} : {fill: this.set.fill, ...(this.set.stroke !== 'none' ? {stroke: this.set.stroke, 'stroke-width': this.strokeSize()} : {})}; }
+  linePaint() { return {fill: 'none', stroke: this.set.lastStroke, 'stroke-width': this.strokeSize(), 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}; }
+  nudge() { const m = Math.max(this.doc.size.box.width, this.doc.size.box.height); return m > 128 ? 1 : m > 32 ? 0.5 : 0.25; }
+  base() { return (this.file ? this.file.name : t('ภาพ')).replace(/\.svgz?$/i, ''); }
+  focusText() { this.panel.tab = 'style'; this.panel.refresh(); const a = $('panel').querySelector('[data-k="text"]'); if (a) { a.focus(); a.select(); } }
+
+  // ---------------------------------------------------------- ไฟล์
+  welcome() {
+    const w = $('welcome');
+    w.replaceChildren(h('img', {src: 'icon.svg', alt: ''}), h('h1', {}, 'Laisen'), h('p', {class: 'muted'}, t('แก้ไขไฟล์ SVG ง่าย ๆ แล้วส่งออกเป็น PNG หรือ WebP')),
+      h('div', {class: 'row center'}, h('button', {type: 'button', class: 'btn primary', onclick: () => this.run('open')}, icon('folder-open', 18), t('เปิดไฟล์ SVG')),
+        h('button', {type: 'button', class: 'btn', onclick: () => this.run('new')}, icon('file-plus-2', 18), t('เริ่มวาดใหม่'))),
+      h('p', {class: 'muted'}, t('หรือลากไฟล์มาวางในหน้าต่างนี้')),
+      this.set.recent.length ? h('div', {class: 'recent'}, h('h3', {}, t('ไฟล์ล่าสุด')), this.set.recent.slice(0, 6).map(p => h('button', {type: 'button', class: 'item', title: p, onclick: () => this.openPath(p)}, icon('image', 18), h('span', {class: 'grow'}, p.split(/[\\/]/).pop()), h('small', {}, p.replace(/[\\/][^\\/]*$/, ''))))) : '');
+  }
+  load(text, file) {
+    let doc;
+    try { doc = new SvgDoc(text); } catch (e) {
+      const m = e instanceof SvgError ? e.message : '';
+      toast(m === 'notsvg' ? t('ไฟล์นี้ไม่ใช่ SVG') : m.startsWith('xml:') ? t('ไฟล์เสีย อ่านไม่ได้ (บรรทัด {n})', {n: m.slice(4)}) : t('เปิดไฟล์ไม่ได้'), 'error');
+      return false;
+    }
+    if (this.doc) this.doc.observer.disconnect();
+    this.doc = doc; this.file = file; this.sel = []; this.panel.seenHome = false; this.panel.open = new WeakSet();
+    document.body.classList.remove('empty');
+    doc.addEventListener('change', () => { this.clean(); this.tools.refreshEdit(); this.refresh(); this.tools.draw(); this.onview(); });
+    try { this.stage.load(doc); } catch (e) { this.doc = null; this.file = null; this.refresh(); this.welcome(); toast(t('ไฟล์นี้ซับซ้อนเกินไป เปิดไม่ได้'), 'error'); return false; }
+    this.scope = this.homeScope(); this.tools.pen = null; this.tools.set('select'); this.wasDirty = null; this.refresh(); this.onview();
+    return true;
+  }
+  async guard() {
+    if (!this.doc) return true;
+    this.tools.cancel(); this.tools.finishPen();
+    if (!this.doc.dirty) return true;
+    const r = await ask(t('บันทึกงานก่อนไหม'), t('{name} มีการแก้ไขที่ยังไม่ได้บันทึก', {name: this.file ? this.file.name : t('ภาพนี้')}),
+      [{id: 'cancel', label: t('ยกเลิก'), cls: 'ghost'}, {id: 'discard', label: t('ไม่บันทึก'), cls: 'danger'}, {id: 'save', label: t('บันทึก'), cls: 'primary'}]);
+    return r === 'discard' || (r === 'save' && await this.save());
+  }
+  async openPath(path) {
+    if (!await this.guard()) return;
+    let f;
+    try { f = await go.Read(path); } catch (e) {
+      toast(this.err(e, t('เปิดไฟล์ไม่ได้')), 'error');
+      this.set.recent = this.set.recent.filter(p => p !== path); this.saveSettings(); if (!this.doc) this.welcome();
+      return;
+    }
+    if (!this.load(f.text, {path: f.path, name: f.name, mtime: f.mtime})) return;
+    this.remember(f.path);
+  }
+  remember(p) { this.set.recent = [p, ...this.set.recent.filter(x => x !== p)].slice(0, 10); this.saveSettings(); }
+  err(e, base) {
+    const m = String(e && e.message || e);
+    const known = {'too-big': t('ไฟล์ใหญ่เกิน 50 MB'), 'nested-entities': t('ไฟล์นี้มีโครงสร้างที่ไม่ปลอดภัย จึงไม่เปิด'), 'not-found': t('ไม่พบไฟล์นี้แล้ว'), 'no-permission': t('ไม่มีสิทธิ์อ่านหรือเขียนไฟล์นี้')};
+    return known[m] || `${base}: ${m}`;
+  }
+  async save(as = false) {
+    if (!this.doc) return false;
+    this.tools.cancel(); this.tools.finishPen(); this.doc.commit();
+    let path = this.file && !as ? this.file.path : null;
+    const chosen = !path;
+    if (!path) { path = await go.SaveDialog(this.file ? this.file.name : t('ภาพ') + '.svg'); if (!path) return false; }
+    const text = this.doc.serialize(), top = this.doc.undoStack[this.doc.undoStack.length - 1] || null;
+    try {
+      let r;
+      try { r = await go.Save(path, text, chosen ? 0 : this.file.mtime); } catch (e) {
+        if (String(e.message || e) !== 'changed') throw e;
+        const a = await ask(t('ไฟล์ถูกแก้จากที่อื่น'), t('{name} เปลี่ยนไปหลังจากเปิดในโปรแกรมนี้ ถ้าบันทึกทับ ของที่แก้จากที่อื่นจะหาย', {name: this.file.name}),
+          [{id: 'no', label: t('ยกเลิก'), cls: 'primary'}, {id: 'yes', label: t('บันทึกทับ'), cls: 'danger'}]);
+        if (a !== 'yes') return false;
+        r = await go.Save(path, text, 0);
+      }
+      this.file = {path: r.path, name: r.name, mtime: r.mtime}; this.doc.savedTop = top; this.remember(r.path); this.refresh();
+      toast(t('บันทึกแล้ว'), 'ok');
+      return true;
+    } catch (e) { toast(this.err(e, t('บันทึกไม่สำเร็จ')), 'error'); return false; }
+  }
+  async newFile() {
+    if (!await this.guard()) return;
+    let w = 512, hh = 512;
+    const r = await dialog(t('ไฟล์ใหม่'), close => {
+      const box = h('div', {class: 'row'});
+      const fill = () => box.replaceChildren(numField(t('กว้าง'), w, v => { w = v; }, {min: 1, max: 20000}), h('span', {class: 'muted'}, '×'), numField(t('สูง'), hh, v => { hh = v; }, {min: 1, max: 20000}));
+      const pick = h('div');
+      const draw = () => { pick.replaceChildren(chips([['24x24', t('ไอคอน 24')], ['64x64', t('ไอคอน 64')], ['512x512', '512 × 512'], ['1080x1080', t('โพสต์ 1080')], ['1200x630', t('รูปแชร์ 1200 × 630')], ['1920x1080', '1920 × 1080']], `${w}x${hh}`, v => { [w, hh] = v.split('x').map(Number); fill(); draw(); })); };
+      fill(); draw();
+      return [pick, box, h('div', {class: 'row end'}, h('button', {type: 'button', class: 'btn ghost', onclick: () => close(null)}, t('ยกเลิก')), h('button', {type: 'button', class: 'btn primary', onclick: () => close(true)}, t('สร้าง')))];
+    });
+    if (!r) return;
+    this.load(`<svg xmlns="${SVG}" width="${G.fmt(w)}" height="${G.fmt(hh)}" viewBox="0 0 ${G.fmt(w)} ${G.fmt(hh)}">\n</svg>\n`, null);
+  }
+  async quit() { if (this.busy) return; this.busy = true; try { if (await this.guard()) { await go.SaveSettings(JSON.stringify(this.set)); await go.SetDirty(false); rt.Quit(); } } finally { this.busy = false; } }
+  async dropped(paths) {
+    if (dialogOpen()) return;
+    const svg = paths.find(p => /\.svgz?$/i.test(p)), img = paths.filter(p => /\.(png|jpe?g|webp|gif)$/i.test(p));
+    if (svg) await this.openPath(svg);
+    else if (img.length) { if (!this.doc) { toast(t('เปิดหรือสร้างไฟล์ SVG ก่อน แล้วค่อยวางรูปภาพ')); return; } for (const p of img) await this.addImage(p); }
+    else toast(t('วางได้เฉพาะไฟล์ SVG หรือรูปภาพ'), 'error');
+  }
+  async addImage(path) { try { await this.insertImage(await go.ReadImage(path)); } catch (e) { toast(this.err(e, t('แทรกรูปไม่ได้')), 'error'); } }
+  async insertImage(uri) {
+    const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error(t('ไฟล์รูปเสีย'))); im.src = uri; });
+    const b = this.doc.size.box, k = Math.min(1, b.width * 0.8 / im.naturalWidth, b.height * 0.8 / im.naturalHeight), w = im.naturalWidth * k, hh = im.naturalHeight * k;
+    const el = this.doc.create('image', {x: b.x + (b.width - w) / 2, y: b.y + (b.height - hh) / 2, width: w, height: hh}); setHref(el, uri);
+    this.tools.place(el); this.doc.commit(); this.tools.set('select'); this.select([el]);
+  }
+  pasteImage(e) {
+    if (!this.doc || dialogOpen() || /^(INPUT|TEXTAREA)$/.test(e.target.tagName || '')) return;
+    const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(x => /^image\/(png|jpeg|webp|gif)$/.test(x.type)); if (!f) return;
+    e.preventDefault(); const r = new FileReader(); r.onload = () => this.insertImage(r.result).catch(x => toast(this.err(x, t('แทรกรูปไม่ได้')), 'error')); r.readAsDataURL(f);
+  }
+  async paste() {
+    const s = (await rt.ClipboardGetText() || '').trim(); if (!s) return;
+    let text = s;
+    if (/^[Mm][\s\d.+-]/.test(s) && G.parseRaw(s).length > 1) text = `<svg xmlns="${SVG}"><path d="${s.replace(/[<>&"]/g, '')}"/></svg>`;
+    else if (!/^(<\?xml|<!--|<!doctype svg|<svg|<\w+:svg)/i.test(s)) {
+      if (/^<(g|path|rect|circle|ellipse|line|poly|text|image|use)\b/.test(s)) text = `<svg xmlns="${SVG}" xmlns:xlink="http://www.w3.org/1999/xlink">${s}</svg>`; else { toast(t('ในคลิปบอร์ดไม่มีรูป SVG')); return; }
+    }
+    if (/<!ENTITY/i.test(text)) { toast(this.err('nested-entities'), 'error'); return; }
+    let src; try { src = new SvgDoc(text); } catch { toast(t('SVG ในคลิปบอร์ดเสีย'), 'error'); return; }
+    src.observer.disconnect(); this.doc.commit();
+    const mine = this.clip === s, added = E.pasteDoc(this.doc, src, this.doc.root); if (!added.length) { this.doc.rollback(); toast(t('ในคลิปบอร์ดไม่มีรูป SVG')); return; }
+    const u = 10 / this.stage.unit, b = E.rootBoxAll(this.doc, added), page = this.doc.size.box;
+    if (b) {
+      let D = null;
+      if (mine) { this.pasteN = (this.pasteN || 0) + 1; D = G.translate(u * this.pasteN, u * this.pasteN); }
+      else {        // จากที่อื่น: ย่อให้พอดีหน้าถ้าใหญ่เกิน แล้ววางกลาง
+        const k = Math.min(1, page.width / (b.width || 1), page.height / (b.height || 1)), c = G.center(b), p = G.center(page);
+        D = [k, 0, 0, k, p.x - k * c.x, p.y - k * c.y];
+      }
+      added.forEach(e => E.transformBy(this.doc, e, D));
+    }
+    this.doc.commit(); this.scope = this.doc.root; this.tools.set('select'); this.select(added);
+  }
+
+  // ---------------------------------------------------------- คำสั่ง
+  run(id) {
+    const doc = this.doc, sel = this.sel, need = ['copy', 'cut', 'duplicate', 'delete', 'group', 'ungroup', 'flipx', 'flipy', 'rot', 'unite', 'subtract', 'intersect', 'front', 'back', 'up', 'down', 'nodes'];
+    if (!doc && !['open', 'new', 'help'].includes(id)) return;
+    if (need.includes(id) && !sel.length) return;
+    if (this.tools && this.tools.drag) return;
+    if (doc && id !== 'undo' && id !== 'redo') { doc.commit(); }
+    const box = () => E.rootBoxAll(doc, sel), all = D => { sel.forEach(e => E.transformBy(doc, e, D)); doc.commit(); };
+    switch (id) {
+      case 'open': go.OpenDialog().then(p => p && this.openPath(p)); break;
+      case 'new': this.newFile(); break;
+      case 'save': this.save(); break;
+      case 'saveas': this.save(true); break;
+      case 'export': this.tools.finishPen(); if (this.tools.name === 'node') this.tools.set('select'); exportDialog(this); break;
+      case 'image': go.ImageDialog().then(p => p && this.addImage(p)); break;
+      case 'undo': if (this.tools.pen) { this.tools.pen.nodes.pop(); if (!this.tools.pen.nodes.length) this.tools.pen = null; this.tools.draw(); } else doc.undo(); break;
+      case 'redo': doc.redo(); break;
+      case 'cut': case 'copy': this.clip = E.copyText(doc, sel); this.pasteN = 0; rt.ClipboardSetText(this.clip); if (id === 'cut') this.run('delete'); break;
+      case 'paste': this.paste(); break;
+      case 'duplicate': {
+        const u = 10 / this.stage.unit, out = E.inOrder(doc, sel).map(e => { const c = e.cloneNode(true); for (const n of [c, ...c.querySelectorAll('[id]')]) if (n.hasAttribute('id')) n.removeAttribute('id'); e.parentNode.insertBefore(c, e.nextSibling); return c; });
+        doc.flush(); out.forEach(e => E.transformBy(doc, e, G.translate(u, u))); doc.commit(); this.select(out); break;
+      }
+      case 'delete': if (this.tools.name === 'node' && this.tools.edit && this.tools.edit.sel.size) { this.tools.deleteNodes(); break; } sel.forEach(e => e.remove()); this.sel = []; this.tools.edit = null; doc.commit(); if (this.tools.name === 'node') this.tools.set('select'); break;
+      case 'group': { const g = E.group(doc, sel); doc.commit(); this.select([g]); break; }
+      case 'ungroup': {
+        const gs = sel.filter(E.canUngroup);
+        if (!gs.length) { if (sel.some(isContainer)) toast(t('กลุ่มนี้มีหน้ากากหรือเอฟเฟกต์ แยกแล้วรูปจะเปลี่ยน จึงไม่แยกให้')); break; }
+        const kids = gs.flatMap(g => E.ungroup(doc, g)); doc.commit(); this.scope = kids.length ? kids[0].parentNode : null; this.select([...sel.filter(e => !gs.includes(e)), ...kids]); break;
+      }
+      case 'flipx': all(G.scaleAt(-1, 1, G.center(box()))); break;
+      case 'flipy': all(G.scaleAt(1, -1, G.center(box()))); break;
+      case 'rot': all(G.rotateAt(90, G.center(box()))); break;
+      case 'unite': case 'subtract': case 'intersect': {
+        if (sel.length < 2 || !sel.every(e => SHAPES.has(e.localName))) { toast(t('เลือกรูปทรงอย่างน้อยสองชิ้นก่อน (ข้อความ รูปภาพ และกลุ่มใช้ไม่ได้)')); break; }
+        try { const r = E.booleanOp(doc, sel, id); if (!r) { doc.rollback(); toast(t('ผลลัพธ์ว่าง รูปไม่ได้ซ้อนกัน')); break; } doc.commit(); this.select([r]); } catch (e) { doc.rollback(); toast(t('รวมรูปนี้ไม่ได้'), 'error'); } break;
+      }
+      case 'front': case 'back': case 'up': case 'down': { const same = sel.filter(e => e.parentNode === sel[0].parentNode); E.reorder(doc, same, id); doc.commit(); break; }
+      case 'nodes': this.tools.set('node'); break;
+      case 'all': this.tools.name === 'node' && this.tools.edit ? (this.tools.edit.subs.forEach((s, i) => s.nodes.forEach((_, j) => this.tools.edit.sel.add(i + ':' + j))), this.tools.draw(), this.onnodes()) : this.select(graphicChildren(this.scope).filter(e => this.visible(e) && !this.stage.isLocked(e))); break;
+      case 'zoomin': this.stage.zoomAt(1.25); break;
+      case 'zoomout': this.stage.zoomAt(0.8); break;
+      case 'zoom1': this.stage.zoomAt(1 / this.stage.z); break;
+      case 'fit': this.stage.fit(); break;
+      case 'zoomsel': { const b = box(); if (b) this.stage.fit(b); break; }
+      case 'help': this.help(); break;
+    }
+  }
+  key(e) {
+    if (dialogOpen()) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || ''), ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), code = e.code;
+    const global = ctrl ? {s: e.shiftKey ? 'saveas' : 'save', o: 'open', n: 'new', e: 'export'}[k] || {KeyS: e.shiftKey ? 'saveas' : 'save', KeyO: 'open', KeyN: 'new', KeyE: 'export'}[code] : e.key === 'F1' ? 'help' : null;
+    if (global) { e.preventDefault(); if (typing) e.target.blur(); closePop(); this.run(global); return; }
+    if (e.key === 'Escape' && closePop()) return;
+    if (typing) { if (e.key === 'Escape') e.target.blur(); return; }
+    if (e.code === 'Space') { if (e.target.tagName === 'BUTTON') e.target.blur(); this.tools.space = true; this.stage.pad.classList.add('grab'); e.preventDefault(); return; }
+    if (!this.doc) return;
+    // ใช้ตำแหน่งปุ่ม (code) ด้วย เพราะแป้นไทยส่งตัวอักษรไทยมา
+    const L = /^Key[A-Z]$/.test(code) ? code[3].toLowerCase() : k, S = e.shiftKey;
+    if (ctrl) {
+      const id = {z: S ? 'redo' : 'undo', y: 'redo', c: 'copy', x: 'cut', v: 'paste', d: 'duplicate', g: S ? 'ungroup' : 'group', a: 'all', u: 'unite', j: 'subtract', k: 'intersect'}[L] ||
+        {BracketRight: S ? 'front' : 'up', BracketLeft: S ? 'back' : 'down', Equal: 'zoomin', NumpadAdd: 'zoomin', Minus: 'zoomout', NumpadSubtract: 'zoomout', Digit0: 'fit', Numpad0: 'fit', Digit1: 'zoom1', Digit2: 'zoomsel'}[code];
+      if (id) { if (id !== 'paste') e.preventDefault(); this.run(id); }
+      return;
+    }
+    if (e.altKey) return;
+    if (this.tools.key(e)) { e.preventDefault(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.run('delete'); return; }
+    if (e.key.startsWith('Arrow') && this.sel.length && this.tools.name === 'select') {
+      e.preventDefault(); const s = this.nudge() * (S ? 10 : 1), d = {ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s]}[e.key];
+      this.sel.forEach(x => E.transformBy(this.doc, x, G.translate(...d))); this.doc.commit(); return;
+    }
+    const tool = TOOLS.find(x => x[3].toLowerCase() === L);
+    if (tool && !S) { e.preventDefault(); this.tools.set(tool[0]); }
+  }
+  help() {
+    const rows = [['V N P R E L T', t('เลือก แก้จุด ปากกา สี่เหลี่ยม วงรี เส้นตรง ข้อความ')], ['Ctrl+O / S / Shift+S / N', t('เปิด บันทึก บันทึกเป็น ไฟล์ใหม่')], ['Ctrl+E', t('ส่งออก PNG หรือ WebP')], ['Ctrl+Z / Shift+Z', t('ย้อน ทำซ้ำ')],
+      ['Ctrl+C / X / V / D', t('คัดลอก ตัด วาง ทำสำเนา (วางโค้ด SVG หรือเส้น path ได้)')], ['Ctrl+G / Shift+G', t('รวมกลุ่ม แยกกลุ่ม')], ['Ctrl+] / [', t('ขึ้นหรือลงหนึ่งชั้น เพิ่ม Shift ไปหน้าสุดหรือหลังสุด')], ['Ctrl+U / J / K', t('รวม เจาะ เก็บส่วนที่ซ้อน')],
+      [t('ลูกศร'), t('ขยับทีละนิด เพิ่ม Shift ขยับสิบเท่า')], [t('Shift ระหว่างลาก'), t('ย้ายแนวเดียว วาดสี่เหลี่ยมจัตุรัสหรือวงกลม หมุนทีละ 15°')], [t('Alt ระหว่างลาก'), t('ไม่จับแนว ย่อขยายจากจุดกลาง')], ['Ctrl+0 / 1 / 2', t('พอดีจอ ขนาดจริง พอดีชิ้นที่เลือก')], ['Esc / Enter', t('จบเส้นปากกา ออกจากกลุ่ม ยกเลิกการเลือก')]];
+    dialog(t('คีย์ลัด'), close => [h('div', {class: 'keys'}, rows.map(([a, b]) => [h('kbd', {}, a), h('span', {}, b)])), h('div', {class: 'row end'}, h('button', {type: 'button', class: 'btn primary', onclick: () => close()}, t('ปิด')))], {wide: true});
+  }
+  about() {
+    dialog('Laisen ' + this.version, close => [h('p', {}, t('ลายเส้น โปรแกรมแก้ไข SVG ที่ใช้ง่าย สำหรับ Windows และ Linux')),
+      h('p', {class: 'muted'}, t('ใช้ฟอนต์ Sarabun และ Kanit (OFL 1.1) ไอคอน Lucide (ISC) Paper.js (MIT) Wails (MIT) และ libwebp (BSD)')),
+      h('div', {class: 'row end'}, h('button', {type: 'button', class: 'btn primary', onclick: () => close()}, t('ปิด')))]);
+  }
+}
+const app = new App();
+if (window.LAISEN_TEST) window.app = app;
+app.start();

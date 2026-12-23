@@ -1,0 +1,7 @@
+/dist/
+/build/bin/
+/build/.wailsjs/
+/build/windows/
+/build/darwin/
+node_modules/
+__pycache__/

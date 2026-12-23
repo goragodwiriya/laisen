@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""ทดสอบหน้าจอ: run_ui.py webkit|chromium|edge  (webkit ใช้ python3-gi + WebKit2 4.1, chromium ใช้ PySide6 QtWebEngine)"""
+import base64, functools, http.server, json, os, sys, threading
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.stdout.reconfigure(encoding='utf-8')
+engine, done, box = sys.argv[1], threading.Event(), {}
+
+
+class H(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k): super().__init__(*a, directory=str(ROOT / 'ui'), **k)
+    def log_message(self, *a): pass
+    def translate_path(self, p): return str(ROOT / p.split('?')[0].lstrip('/')) if p.startswith('/tests/') else super().translate_path(p)
+    def end_headers(self): self.send_header('Cache-Control', 'no-store'); super().end_headers()
+    def do_GET(self):
+        if self.path.split('?')[0] in ('/', '/index.html'):
+            t = (ROOT / 'ui/index.html').read_text('utf-8').replace('<script src="vendor', '<script src="/tests/mock.js"></script>\n<script src="vendor', 1)
+            if 'manual' not in self.path: t = t.replace('</head>', '<script type="module" src="/tests/ui_test.js"></script></head>')
+            b = t.encode(); self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        else: super().do_GET()
+    def do_POST(self):
+        box['r'] = json.loads(self.rfile.read(int(self.headers['Content-Length']))); self.send_response(204); self.end_headers(); done.set()
+
+
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = f'http://127.0.0.1:{srv.server_port}/'
+if engine == 'webkit':
+    import gi
+    gi.require_version('Gtk', '3.0'); gi.require_version('WebKit2', '4.1')
+    from gi.repository import GLib, Gtk, WebKit2
+    w = Gtk.Window(default_width=1320, default_height=840); v = WebKit2.WebView(); v.get_settings().set_enable_write_console_messages_to_stdout(True)
+    w.add(v); w.show_all(); v.load_uri(url)
+    GLib.timeout_add(100, lambda: (Gtk.main_quit() if done.is_set() else True)); GLib.timeout_add_seconds(55, Gtk.main_quit); Gtk.main()
+elif engine == 'edge':
+    import subprocess, tempfile
+    exe = next(p for p in (Path(os.environ[k]) / 'Microsoft/Edge/Application/msedge.exe' for k in ('ProgramFiles(x86)', 'ProgramFiles')) if p.exists())
+    p = subprocess.Popen([str(exe), '--headless=new', '--no-first-run', '--window-size=1320,840', f'--user-data-dir={tempfile.mkdtemp()}', url])
+    done.wait(60); p.terminate()
+else:
+    os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--no-sandbox --disable-gpu')
+    from PySide6.QtCore import QTimer, QUrl
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+    from PySide6.QtWidgets import QApplication
+    app = QApplication(sys.argv[:1]); v = QWebEngineView(); v.resize(1320, 840); v.show(); v.load(QUrl(url))
+    t = QTimer(); t.timeout.connect(lambda: done.is_set() and app.quit()); t.start(100); QTimer.singleShot(55000, app.quit); app.exec()
+r = box.get('r')
+if not r: print(engine, 'ไม่ได้ผลภายในเวลา'); os._exit(2)
+if r['png'] and len(sys.argv) > 2: Path(sys.argv[2]).write_bytes(base64.b64decode(r['png'].split(',')[1]))
+bad = [x for x in r['out'] if not x[0]]
+for x in bad: print('ไม่ผ่าน:', x[1], '|', x[2])
+for x in r['out']:
+    if x[1].startswith('เวลา'): print(x[1])
+print(f"{engine}: ผ่าน {len(r['out']) - len(bad)} จาก {len(r['out'])}")
+sys.stdout.flush(); os._exit(1 if bad else 0)

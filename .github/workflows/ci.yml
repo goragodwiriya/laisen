@@ -1,0 +1,55 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev gir1.2-webkit2-4.1 python3-gi xvfb fonts-tlwg-loma-otf
+      - run: go vet -tags webkit2_41,nodynamic ./... && go test -tags webkit2_41,nodynamic ./...
+      - run: node --test tests/*.test.mjs
+      - name: UI tests in WebKitGTK (the engine used on Linux)
+        run: xvfb-run -a -s "-screen 0 1400x900x24" /usr/bin/python3 tests/run_ui.py webkit
+        env: {WEBKIT_DISABLE_COMPOSITING_MODE: "1"}
+      - run: ./packaging/build.sh linux
+      - uses: actions/upload-artifact@v4
+        with: {name: linux, path: dist/*.deb}
+  windows:
+    runs-on: windows-latest
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: go vet -tags nodynamic ./... && go test -tags nodynamic ./...
+      - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4 && WAILS="$(go env GOPATH)/bin/wails" ./packaging/build.sh windows
+      - name: UI tests in Edge (the engine WebView2 uses)
+        run: python tests/run_ui.py edge
+      - name: Open the built app and take a picture
+        shell: pwsh
+        run: ./tests/windows_smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: windows, path: "dist/*"}
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: dl, merge-multiple: true}
+      - run: |
+          mkdir out && cp dl/*.deb dl/*.exe out/ && cd out && sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Laisen ${GITHUB_REF_NAME#v}" --generate-notes ./*
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Laisen",
+  "outputfilename": "laisen",
+  "frontend:dir": "ui",
+  "wailsjsdir": "build/.wailsjs",
+  "info": {
+    "companyName": "goragodwiriya",
+    "productName": "Laisen",
+    "productVersion": "0.1.0",
+    "copyright": "MIT License",
+    "comments": "SVG editor"
+  }
+}

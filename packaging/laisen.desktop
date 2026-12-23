@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Laisen
+GenericName=SVG Editor
+GenericName[th]=โปรแกรมแก้ไข SVG
+Comment=Edit SVG files and export PNG or WebP
+Comment[th]=แก้ไขไฟล์ SVG แล้วส่งออกเป็น PNG หรือ WebP
+Exec=laisen %f
+Icon=laisen
+Terminal=false
+Categories=Graphics;VectorGraphics;2DGraphics;
+MimeType=image/svg+xml;image/svg+xml-compressed;
+Keywords=svg;vector;icon;png;webp;ไอคอน;รูป;
+StartupWMClass=laisen
