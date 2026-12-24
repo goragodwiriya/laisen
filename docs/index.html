@@ -98,6 +98,18 @@ document.documentElement.lang=l||((navigator.language||'th').startsWith('th')?'t
         <img lang="th" src="site/nodes-th.webp" width="1100" height="739" loading="lazy" alt="แก้จุดของเกาะในโปรแกรม มีก้านปรับความโค้งที่จุดบนสุด"><img lang="en" src="site/nodes-en.webp" width="1100" height="739" loading="lazy" alt="Editing the island's points in the app, with curve handles on the top point">
       </article>
       <article>
+        <div><h2><span lang="th">ใส่การเคลื่อนไหวให้ภาพ</span><span lang="en">Make the picture move</span></h2>
+          <p lang="th">เลือกชิ้น แล้วกดหมุน จาง เลื่อน เด้ง หรือวาดเส้น ตั้งเวลาและจำนวนรอบได้ ภาพนี้ใส่และบันทึกจาก Laisen โดยตรง SVG จะขยับเมื่อเปิดในเบราว์เซอร์ ส่วน PNG และ WebP เป็นภาพนิ่ง</p>
+          <p lang="en">Pick a shape, then spin, fade, move, bounce or draw it, with your own time and number of rounds. This picture was animated and saved in Laisen. The SVG moves in a browser, while exported PNG and WebP are still pictures.</p></div>
+        <picture lang="th"><source media="(prefers-reduced-motion:reduce)" srcset="site/motion-still-th.svg"><img src="site/motion-th.svg" width="1600" height="1000" loading="lazy" alt="ภาพทะเลที่เรือลอยขึ้นลงและนกบินไปมา"></picture><picture lang="en"><source media="(prefers-reduced-motion:reduce)" srcset="site/motion-still-en.svg"><img src="site/motion-en.svg" width="1600" height="1000" loading="lazy" alt="A sea picture where the boat rises and falls and the birds fly back and forth"></picture>
+      </article>
+      <article>
+        <div><h2><span lang="th">แก้โค้ด SVG ข้างรูป</span><span lang="en">Edit the SVG code beside the drawing</span></h2>
+          <p lang="th">แก้ฝั่งไหนอีกฝั่งก็ตาม เลือกชิ้นในรูปแล้วโค้ดของชิ้นนั้นจะถูกเน้นให้ ถ้าโค้ดยังพิมพ์ไม่จบ รูปล่าสุดยังอยู่ และย้อนกลับได้เหมือนการแก้อื่น</p>
+          <p lang="en">Change either side and the other follows. Select a shape and its code is highlighted. While a tag is half typed the last good drawing stays, and undo works as usual.</p></div>
+        <img lang="th" src="site/code-th.webp" width="1240" height="833" loading="lazy" alt="หน้าต่างโค้ด SVG อยู่ข้างภาพทะเล ดวงอาทิตย์ถูกเลือกและโค้ดของมันถูกเน้นไว้"><img lang="en" src="site/code-en.webp" width="1240" height="833" loading="lazy" alt="The SVG code next to the sea drawing, with the sun selected and its code highlighted">
+      </article>
+      <article>
         <div><h2><span lang="th">แปลงโลโก้จาก PNG เป็น SVG</span><span lang="en">Turn a PNG logo into SVG</span></h2>
           <p lang="th">เลือกจำนวนสีและความละเอียด ดูตัวอย่างกับจำนวนชิ้นก่อนใช้ รูปไม่ออกจากเครื่อง เหมาะกับโลโก้ ไอคอน และลายเส้น ส่วนภาพถ่ายจะแตกเป็นชิ้นเล็กจำนวนมากและแก้ต่อยาก</p>
           <p lang="en">Pick how many colors and how much detail, and see the result and its shape count first. The picture stays on your computer. Best for logos, icons and line drawings. Photos break into many small pieces that are hard to edit.</p></div>
@@ -120,6 +132,8 @@ document.documentElement.lang=l||((navigator.language||'th').startsWith('th')?'t
         <li><b><span lang="th">สีเดียวและไล่สี</span><span lang="en">Solid colors and gradients</span></b><span lang="th">เปลี่ยนสีหนึ่งพร้อมกันทั้งไฟล์ได้</span><span lang="en">Change one color across the whole file</span></li>
         <li><b><span lang="th">เลเยอร์และกลุ่ม</span><span lang="en">Layers and groups</span></b><span lang="th">ซ่อน ล็อก จัดลำดับ และจัดแนว</span><span lang="en">Hide, lock, reorder and align</span></li>
         <li><b><span lang="th">วางจากโปรแกรมอื่น</span><span lang="en">Paste from other programs</span></b><span lang="th">วางโค้ด SVG หรือเส้น path ได้เลย</span><span lang="en">SVG code and path data paste as shapes</span></li>
+        <li><b><span lang="th">เปิดจาก File Explorer</span><span lang="en">Open from File Explorer</span></b><span lang="th">เพิ่ม Laisen ใน "เปิดด้วย" ของ Windows ได้จากเมนูในโปรแกรม</span><span lang="en">Add Laisen to "Open with" on Windows from the app's menu</span></li>
+        <li><b><span lang="th">วาดใหม่จากหน้าเปล่า</span><span lang="en">Start from a blank page</span></b><span lang="th">สี่เหลี่ยม วงรี เส้น ปากกา และข้อความ</span><span lang="en">Rectangles, ellipses, lines, pen and text</span></li>
       </ul>
     </div>
   </section>
@@ -172,8 +186,8 @@ document.documentElement.lang=l||((navigator.language||'th').startsWith('th')?'t
       <p class="links"><a href="https://github.com/goragodwiriya/laisen/releases/latest/download/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/goragodwiriya/laisen/releases"><span lang="th">ทุกรุ่นและสิ่งที่เปลี่ยน</span><span lang="en">All versions and changes</span></a></p>
 
       <div class="know"><h3><span lang="th">ควรรู้ก่อนใช้</span><span lang="en">Good to know</span></h3>
-        <ul lang="th"><li>ยังเป็นรุ่นแรก ๆ บน Windows ผ่านการทดสอบอัตโนมัติ แต่ยังไม่ได้ลองใช้งานจริงมากนัก เก็บสำเนาไฟล์สำคัญไว้ก่อน</li><li>ภาพเคลื่อนไหวยังอยู่ในไฟล์แต่ไม่เล่นในโปรแกรม</li><li>รูปที่ลิงก์จากนอกไฟล์ไม่แสดงและไม่ติดไปในภาพที่ส่งออก</li><li>ข้อความตามเส้น ข้อความแนวตั้ง และภาษาที่เขียนจากขวาไปซ้าย ยังแปลงเป็นเส้นไม่ได้</li></ul>
-        <ul lang="en"><li>This is an early release. On Windows it passes automated tests but has had little hands-on use, so keep a copy of important files.</li><li>Animations stay in the file but don't play in the app.</li><li>Images linked from outside the file are not shown or exported.</li><li>Text on a path, vertical text and right-to-left text can't be converted to outlines yet.</li></ul>
+        <ul lang="th"><li>ยังเป็นรุ่นแรก ๆ บน Windows ผ่านการทดสอบอัตโนมัติ แต่ยังไม่ได้ลองใช้งานจริงมากนัก เก็บสำเนาไฟล์สำคัญไว้ก่อน</li><li>โปรแกรมเล่นเฉพาะการเคลื่อนไหวที่ใส่จาก Laisen ส่วนที่มาจากโปรแกรมอื่นยังอยู่ในไฟล์แต่ไม่เล่นให้ดู</li><li>รูปที่ลิงก์จากนอกไฟล์ไม่แสดงและไม่ติดไปในภาพที่ส่งออก</li><li>ข้อความตามเส้น ข้อความแนวตั้ง และภาษาที่เขียนจากขวาไปซ้าย ยังแปลงเป็นเส้นไม่ได้</li></ul>
+        <ul lang="en"><li>This is an early release. On Windows it passes automated tests but has had little hands-on use, so keep a copy of important files.</li><li>The app only plays motion added in Laisen. Animations from other programs stay in the file but don't play.</li><li>Images linked from outside the file are not shown or exported.</li><li>Text on a path, vertical text and right-to-left text can't be converted to outlines yet.</li></ul>
       </div>
     </div>
   </section>
