@@ -5,6 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laisen</title>
+<link rel="stylesheet" href="vendor/codemirror/codemirror.css">
+<link rel="stylesheet" href="vendor/codemirror/dialog.css">
 <link rel="stylesheet" href="app.css">
 <script src="vendor/paper-core.min.js" defer></script>
 <script type="module" src="js/main.js"></script>
@@ -14,6 +16,7 @@
 <main>
   <nav id="tools" aria-label="Tools"></nav>
   <div id="stage"></div>
+  <section id="code" hidden></section>
   <aside id="panel"></aside>
   <div id="welcome"></div>
 </main>

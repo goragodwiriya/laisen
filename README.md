@@ -15,14 +15,22 @@ The name is Thai (ลายเส้น) for line art. It shares its look with [
 - **Picture to SVG**: turn a logo, icon or line drawing (PNG, JPEG, WebP, GIF) into editable shapes. It runs on your machine. Photos work too, but break into many small pieces that are hard to edit; the app says so and shows the count first.
 - **Text to outlines**: one text or all of them, so Thai looks the same on machines without the font. The words can no longer be edited after that (undo works; the original words stay in `aria-label`).
 - **Ask AI** (off until you turn it on): type what to change and compare before and after. Nothing changes until you accept.
+- **SVG code**: see and edit the source next to the drawing (Ctrl+Shift+X). Both sides follow each other and share one undo. A half-typed tag never loses the drawing.
+- **Motion**: spin, fade, move, bounce or draw the line, with time and number of rounds, and a Play button. The SVG moves when opened in a browser. Exported PNG and WebP are still pictures.
 - **Layers**, light and dark theme, Thai and English.
 
 ## Your file stays yours
 
 - Parts Laisen does not know (Inkscape data, metadata, comments, animations, scripts) are kept when you save.
-- Moving a rectangle changes its `x` and `y`. Path commands keep their form. No clutter is added.
+- Moving a rectangle changes its `x` and `y`, and every other character of the file stays as it was. Path commands keep their form.
+- Motion adds one tag inside the shape. Taking it off leaves the file as before.
 - Opened files are treated as untrusted: scripts never run and nothing they link to is loaded.
 - A save replaces the file in one step, and warns if another program changed it meanwhile.
+
+## Opening .svg files with a double-click
+
+- **Windows**: menu > "Open .svg files with Laisen" > "Add Laisen". It then appears under "Open with" in File Explorer. Windows lets only you choose the default program, so the app shows the last step. It writes to the registry of your user account only, and "Remove Laisen" takes it out again. If you move the `.exe`, Laisen asks to update the path the next time you open it.
+- **Linux**: the `.deb` adds Laisen to "Open with". The same menu item makes it the default.
 
 ## AI and your privacy
 
@@ -43,7 +51,7 @@ Get the files from [Releases](https://github.com/goragodwiriya/laisen/releases).
 ## Limits
 
 - Text on a path, vertical text and right-to-left text cannot be turned into outlines. Underlines are not converted. If a font is missing on the machine, Laisen says so and shows another one; outlines then use that one too.
-- Animations are kept in the file but not played. Images linked from outside the file are not shown or exported.
+- Only Laisen's own motion is played. Other animations are kept in the file but not played. Images linked from outside the file are not shown or exported.
 - Exported images: up to 16,000 px per side and 80 megapixels.
 
 ## Build

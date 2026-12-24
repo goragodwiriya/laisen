@@ -31,6 +31,7 @@ type Boot struct {
 	Settings string `json:"settings"`
 	Lang     string `json:"lang"`
 	Version  string `json:"version"`
+	OS       string `json:"os"`
 }
 
 type File struct {
@@ -41,7 +42,7 @@ type File struct {
 }
 
 func (a *App) Startup() Boot {
-	b := Boot{Version: version, Lang: systemLang()}
+	b := Boot{Version: version, OS: runtime.GOOS, Lang: systemLang()}
 	if a.initial != "" {
 		if p, err := filepath.Abs(a.initial); err == nil {
 			b.File = p

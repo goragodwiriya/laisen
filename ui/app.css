@@ -113,3 +113,20 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
 .model{display:flex;width:100%;gap:12px;align-items:center;padding:6px 9px;border-radius:7px;text-align:left}.model:hover{background:var(--sunken)}.model.on{background:var(--soft);color:var(--accent);font-weight:600}.model .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pair{display:flex;gap:14px}.pair:empty{display:none}.pair figure{margin:0;flex:1;min-width:0;display:grid;gap:6px}.pair figcaption{color:var(--muted);font-size:13px;font-weight:600}
 .btn svg.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+#stage.playing>iframe:first-of-type,#stage.playing .overlay{visibility:hidden}#stage>.playbtn{left:12px;bottom:12px;z-index:3;height:32px;box-shadow:var(--shadow)}
+.motion{padding-top:4px}.motion h4{margin:0;font-size:13px}.chip svg{display:inline-block;vertical-align:-2px;margin-right:5px}
+[inert]{opacity:.45}
+#code{display:flex;flex-direction:column;flex:0 1 auto;position:relative;min-width:260px;max-width:60%;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:0;gap:0;overflow:hidden}
+#stage{min-width:240px}
+.code-split{position:absolute;left:0;top:0;bottom:0;width:7px;cursor:col-resize;z-index:5;touch-action:none}.code-split:hover{background:var(--soft)}
+.code-head{display:flex;align-items:center;gap:2px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--border)}.code-body{flex:1;min-height:0;position:relative}
+.code-err{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 14px;border-top:1px solid var(--border);color:var(--danger);font-size:13px}.code-err .btn{color:var(--text)}
+#code .CodeMirror{position:absolute;inset:0;height:auto;background:transparent;color:var(--text);font:13px/1.6 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono","Liberation Mono",Sarabun,monospace;user-select:text;-webkit-user-select:text}
+#code .CodeMirror-gutters{background:transparent;border-color:var(--border)}#code .CodeMirror-linenumber{color:var(--faint)}#code .CodeMirror-cursor{border-color:var(--text)}
+#code .CodeMirror-selected{background:#4f8cff55}#code .CodeMirror-line::selection,#code .CodeMirror-line>span::selection,#code .CodeMirror-line>span>span::selection{background:#4f8cff55}
+#code .cm-tag,#code .cm-bracket{color:var(--accent)}#code .cm-attribute{color:var(--warn)}#code .cm-string{color:var(--ok)}#code .cm-comment,#code .cm-meta{color:var(--muted)}#code .cm-atom{color:var(--danger)}#code .cm-error{color:var(--danger);background:none}
+#code .CodeMirror-dialog{background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);padding:6px 10px}#code .CodeMirror-dialog input{border:1px solid var(--strong);border-radius:6px;height:28px;width:60%!important;color:var(--text)}
+.code-sel{background:var(--soft)}.code-badline{background:color-mix(in srgb,var(--danger) 16%,transparent)}.code-chip{padding:0 7px;border-radius:6px;background:var(--sunken);color:var(--muted);cursor:pointer;font-size:12px}
+@media(max-width:1200px){.main-btns .btn{padding:0 9px}}
+@media(max-width:1130px){.main-btns{gap:4px}.main-btns .btn:not(.primary){font-size:0;gap:0;width:36px;padding:0}.actions .icon-btn{width:30px}}

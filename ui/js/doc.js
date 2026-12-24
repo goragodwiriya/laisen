@@ -1,6 +1,7 @@
 // เอกสาร SVG: ต้นฉบับ (XML DOM) คือความจริงหนึ่งเดียว ส่วนที่โปรแกรมไม่รู้จักไม่ถูกแตะ
 // ภาพบนจอเป็นสำเนาที่กรองแล้ว (ไม่มีสคริปต์ ไม่โหลดของจากภายนอก) อยู่ใน iframe แยก
 import * as G from './geom.js';
+import {RAW, learn, write, morph} from './source.js';
 import {parseColor, parseStyle, styleText, getDecl, setDecl} from './color.js';
 
 export const SVG = 'http://www.w3.org/2000/svg';
@@ -87,27 +88,34 @@ export function rootStart(t) {
   }
 }
 
+/** ชื่อพร้อมคำนำหน้า สำหรับใส่แอตทริบิวต์ที่ถูกลบไปแล้วกลับ */
+const fullName = (el, ns, name) => { if (!ns) return name; if (ns === XMLNS) return name === 'xmlns' ? name : 'xmlns:' + name; const p = ns === XLINK ? 'xlink' : ns === 'http://www.w3.org/XML/1998/namespace' ? 'xml' : el.lookupPrefix(ns); return p ? `${p}:${name}` : name; };
 export class SvgError extends Error {}
+
+// entity ที่อ้าง entity อื่นทำให้หน่วยความจำเต็มได้ (ไฟล์ที่เปิดถูกตรวจฝั่ง Go แล้ว อันนี้สำหรับโค้ดที่พิมพ์หรือวาง)
+const nested = t => { for (const m of t.matchAll(/<!ENTITY\s+(%\s*)?[^\s"'>]+\s+("[^"]*"|'[^']*'|[^>]*)/gi)) if (m[1] || m[2].length > 4096 || /&[^#\s;]+;|%[A-Za-z_:][^\s;]*;/.test(m[2])) return true; return false; };
+/** ข้อความ -> {xml, root, prefix, suffix, crlf} หรือโยน SvgError */
+export function parseSvg(text) {
+  text = text.replace(/^\uFEFF/, '');
+  if (nested(text)) throw new SvgError('nested-entities');
+  const xml = new DOMParser().parseFromString(text, 'image/svg+xml'), root = xml.documentElement, bad = xml.getElementsByTagName('parsererror')[0];
+  if (bad) throw new SvgError('xml:' + (/line (\d+)/i.exec(bad.textContent) || [, '?'])[1]);
+  if (!root || root.localName !== 'svg') throw new SvgError('notsvg');
+  if (root.namespaceURI !== SVG) {
+    if (root.namespaceURI) throw new SvgError('notsvg');
+    // ไฟล์ที่ลืม xmlns: เติมให้ (เบราว์เซอร์แสดงไม่ได้ถ้าไม่มี)
+    return parseSvg(text.replace(/<svg\b/, `<svg xmlns="${SVG}"`));
+  }
+  const s = rootStart(text), end = learn(text, s, root), ends = end < 0 ? [...text.matchAll(/<\/(?:[\w.-]+:)?svg\s*>/g)].pop() : null;
+  return {xml, root, crlf: /\r\n/.test(text), prefix: text.slice(0, s).replace(/(<\?xml[^>]*?encoding\s*=\s*)(["'])[^"']*\2/i, '$1$2UTF-8$2'),
+    suffix: end >= 0 ? text.slice(end) : ends ? text.slice(ends.index + ends[0].length) : '\n'};
+}
 
 export class SvgDoc extends EventTarget {
   constructor(text) {
     super();
-    text = text.replace(/^\uFEFF/, '');
-    const xml = new DOMParser().parseFromString(text, 'image/svg+xml');
-    const root = xml.documentElement;
-    const bad = xml.getElementsByTagName('parsererror')[0];
-    if (bad) throw new SvgError('xml:' + (/line (\d+)/i.exec(bad.textContent) || [, '?'])[1]);
-    if (!root || root.localName !== 'svg') throw new SvgError('notsvg');
-    if (root.namespaceURI !== SVG) {
-      if (root.namespaceURI) throw new SvgError('notsvg');
-      // ไฟล์ที่ลืม xmlns: เติมให้ (เบราว์เซอร์แสดงไม่ได้ถ้าไม่มี)
-      return new SvgDoc(text.replace(/<svg\b/, `<svg xmlns="${SVG}"`));
-    }
-    const s = rootStart(text), ends = [...text.matchAll(/<\/(?:[\w.-]+:)?svg\s*>/g)].pop();
-    this.prefix = text.slice(0, s).replace(/(<\?xml[^>]*?encoding\s*=\s*)(["'])[^"']*\2/i, '$1$2UTF-8$2');
-    this.suffix = ends ? text.slice(ends.index + ends[0].length) : '\n';
-    this.crlf = /\r\n/.test(text);
-    this.xml = xml; this.root = root;
+    const {xml, root, prefix, suffix, crlf} = parseSvg(text);
+    Object.assign(this, {xml, root, prefix, suffix, crlf});
     this.unsafe = auditUnsafe(root);
     this.undoStack = []; this.redoStack = []; this.txn = []; this.firstAttr = new Map();
     this.savedTop = null;
@@ -118,10 +126,31 @@ export class SvgDoc extends EventTarget {
     this.size = this.measure();
   }
 
-  serialize() {
-    let t = this.prefix + new XMLSerializer().serializeToString(this.root) + this.suffix;
-    if (this.crlf) t = t.replace(/\r?\n/g, '\r\n');
-    return t;
+  /** ข้อความของทั้งไฟล์ spans = Map ที่จะได้ช่วงของแต่ละแท็ก */
+  serialize(spans = null) {
+    this.flush();
+    return this.prefix + write(this.root, {crlf: this.crlf, base: this.prefix.length, spans}) + this.suffix;
+  }
+  /** สำหรับบันทึก: อ่านกลับแล้วต้องได้เนื้อหาเดียวกัน ไม่อย่างนั้นใช้ตัวเขียนมาตรฐาน */
+  saveText() {
+    const t = this.serialize(), back = new DOMParser().parseFromString(t, 'image/svg+xml').documentElement;
+    if (back) back.normalize();
+    const me = this.root.cloneNode(true); me.normalize();
+    if (back && back.isEqualNode(me)) return t;
+    const s = this.prefix + new XMLSerializer().serializeToString(this.root) + this.suffix;
+    return this.crlf ? s.replace(/\r?\n/g, '\r\n') : s;
+  }
+  /** ใช้ข้อความที่แก้ในหน้าโค้ด เป็นหนึ่งขั้นในประวัติ โยน SvgError ถ้าอ่านไม่ได้ (เอกสารเดิมไม่ถูกแตะ) */
+  setSource(text) {
+    this.commit();
+    const n = parseSvg(text);
+    if (n.root.nodeName !== this.root.nodeName) throw new SvgError('root');
+    const head = {prefix: this.prefix, suffix: this.suffix, crlf: this.crlf}, now = {prefix: n.prefix, suffix: n.suffix, crlf: n.crlf}, notes = [];
+    if (JSON.stringify(head) !== JSON.stringify(now)) notes.push({t: 'h', old: head, new: now});
+    morph(this.root, n.root, (el, old, raw) => notes.push({t: 'r', el, old, new: raw}));
+    this.flush(); this.txn.push(...notes); this.apply(notes, false);
+    this.unsafe = auditUnsafe(this.root);
+    return this.commit(true);
   }
 
   // ---------------------------------------------------------- ขนาดหน้า
@@ -173,10 +202,12 @@ export class SvgDoc extends EventTarget {
   apply(ops, back) {
     const seq = back ? [...ops].reverse() : ops;
     for (const o of seq) {
-      if (o.t === 'a') {
+      if (o.t === 'r') { const r = back ? o.old : o.new; if (r) RAW.set(o.el, r); else RAW.delete(o.el); }
+      else if (o.t === 'h') Object.assign(this, back ? o.old : o.new);
+      else if (o.t === 'a') {
         const v = back ? o.old : o.new;
         if (v === null) o.el.removeAttributeNS(o.ns, o.name);
-        else o.el.setAttributeNS(o.ns, o.qname || o.name, v);
+        else o.el.setAttributeNS(o.ns, o.qname || fullName(o.el, o.ns, o.name), v);
       } else if (o.t === 't') o.el.data = back ? o.old : o.new;
       else {
         const [del, add] = back ? [o.add, o.del] : [o.del, o.add];
@@ -190,7 +221,7 @@ export class SvgDoc extends EventTarget {
     const seen = new Map();
     for (let i = ops.length - 1; i >= 0; i--) {
       const o = ops[i];
-      if (o.t === 'c') continue;
+      if (o.t !== 'a' && o.t !== 't') continue;
       let m = seen.get(o.el);
       if (!m) seen.set(o.el, m = new Map());
       const key = o.t === 't' ? '#text' : (o.ns || '') + '|' + o.name;
@@ -217,8 +248,9 @@ export class SvgDoc extends EventTarget {
   }
   mark() { this.flush(); this.firstAttr = new Map(); return this.txn.length; }
   get pending() { this.flush(); return this.txn.length > 0; }
-  commit() {
+  commit(quiet = false) {
     this.flush();
+    if (this.onseal && this.txn.length) { this.onseal(quiet); this.flush(); }
     const ops = this.seal(this.txn);
     this.txn = []; this.firstAttr = new Map();
     if (!ops.length) return false;
@@ -234,6 +266,7 @@ export class SvgDoc extends EventTarget {
     this.apply(ops, back);
     this.flush(); this.txn = []; this.firstAttr = new Map();
     to.push(ops);
+    if (this.onseal) this.onseal(true);
     this.changed();
     return true;
   }
@@ -294,11 +327,11 @@ export class SvgDoc extends EventTarget {
   v(el) { return this.s2v.get(el); }
 
   /** SVG ที่กรองแล้วสำหรับวาดเป็นภาพ area = ส่วนของหน้า (หน่วยของหน้า) หรือ null = ทั้งหน้า */
-  renderable({w, h, area = null, only = null, background = null, noForeign = false}) {
+  renderable({w, h, area = null, only = null, background = null, noForeign = false, motion = null}) {
     this.flush();
     const d = document.implementation.createDocument(SVG, 'svg', null), out = d.documentElement;
     const map = only ? new Map() : null;
-    const r = this.buildPlain(this.root, d, map, noForeign);
+    const r = this.buildPlain(this.root, d, map, noForeign, motion);
     const {box, w: pw, h: ph} = this.size, f = n => G.fmt(n, 6);
     r.setAttribute('data-ls-root', '');
     if (!this.size.hasViewBox) r.setAttribute('viewBox', `0 0 ${f(pw)} ${f(ph)}`);
@@ -332,14 +365,15 @@ export class SvgDoc extends EventTarget {
     out.appendChild(r);
     return new XMLSerializer().serializeToString(out);
   }
-  buildPlain(src, d, map, noForeign) {
+  buildPlain(src, d, map, noForeign, motion = null) {
     if (src.nodeType === 3 || src.nodeType === 4) return d.createTextNode(src.data);
+    if (motion && src.nodeType === 1 && /^animate/.test(src.localName)) return motion(src, d);
     if (src.nodeType !== 1 || !allowed(src) || (noForeign && src.localName === 'foreignObject')) return null;
     const el = d.createElementNS(src.namespaceURI, src.localName);
     for (const a of src.attributes) this.copyAttr(src, el, a);
     if (map) map.set(src, el);
     if (src.localName === 'style') el.textContent = viewCss(src.textContent);
-    else for (const c of src.childNodes) { const n = this.buildPlain(c, d, map, noForeign); if (n) el.appendChild(n); }
+    else for (const c of src.childNodes) { const n = this.buildPlain(c, d, map, noForeign, motion); if (n) el.appendChild(n); }
     return el;
   }
 

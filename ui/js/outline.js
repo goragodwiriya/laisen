@@ -78,6 +78,7 @@ export async function outlineText(doc, el) {
     out = doc.create('g'); carry(el, out);
     paths = groups.map(g => { const p = doc.create('path', {d: g.d}); if (g.src !== el) carry(g.src, p); out.appendChild(p); return p; });
   }
+  out.append(...[...el.children].filter(c => /^(animate|set$)/.test(c.localName)));       // การเคลื่อนไหวตามไปด้วย
   out.setAttribute('aria-label', label);
   el.replaceWith(out); doc.flush();
   // CSS ที่เจาะจงแท็ก text/tspan ไม่โดน path แล้ว: เติมค่าที่หายไป

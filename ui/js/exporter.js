@@ -6,6 +6,7 @@ import {rootBoxAll} from './edit.js';
 import {graphicChildren} from './doc.js';
 import * as G from './geom.js';
 import {go} from './bridge.js';
+import {hasMotion, hasOther} from './motion.js';
 import {t} from './i18n.js';
 
 export const MAX_SIDE = 16000, MAX_AREA = 80e6;
@@ -121,6 +122,7 @@ export function exportDialog(app) {
     };
     refresh();
     return [h('div', {class: 'split'}, left, h('div', {class: 'card side'}, h('h3', {}, t('ตัวอย่าง')), prev, info)),
+      hasMotion(app.doc) || hasOther(app.doc) ? h('p', {class: 'muted'}, t('ขยับเมื่อเปิดไฟล์ SVG ในเบราว์เซอร์ ส่วน PNG และ WebP ที่ส่งออกเป็นภาพนิ่ง')) : '',
       h('div', {class: 'row end'}, h('button', {type: 'button', class: 'btn ghost', onclick: () => close(null)}, t('ยกเลิก')), btn)];
   }, {wide: true});
 }

@@ -225,7 +225,8 @@ export function group(doc, els) {
   return g;
 }
 const paintValue = v => { const id = paintId(v); if (id) return `url(#${id})`; const c = /^rgb/.test(v) ? parseColor(v) : null; return c ? c.hex + (c.a < 1 ? Math.round(c.a * 255).toString(16).padStart(2, '0') : '') : v; };
-export const canUngroup = g => isGraphic(g) && (g.localName === 'g' || g.localName === 'a') &&
+const moving = n => n.nodeType === 1 && /^(animate|set$)/.test(n.localName);
+export const canUngroup = g => isGraphic(g) && ![...g.children].some(moving) && (g.localName === 'g' || g.localName === 'a') &&
   !['clip-path', 'mask', 'filter'].some(p => g.hasAttribute(p) || getDecl(g.getAttribute('style'), p) !== null);
 export function ungroup(doc, g) {
   const kids = graphicChildren(g), M = ownMatrix(doc, g) || G.ID;
@@ -360,7 +361,7 @@ export const LINE = 1.25;
 const NBSP = '\u00a0';                // บรรทัดว่าง: tspan เปล่าไม่กินที่ จึงใส่ช่องว่างแบบไม่ตัดคำ
 /** คืน {simple, text} หรือ {simple:false, parts:[text node]} */
 export function readText(el) {
-  const kids = [...el.childNodes].filter(n => n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()));
+  const kids = [...el.childNodes].filter(n => (n.nodeType === 1 && !moving(n)) || (n.nodeType === 3 && n.data.trim()));
   if (kids.every(n => n.nodeType === 3)) return {simple: true, text: el.textContent.replace(/\s+/g, ' ').trim()};
   const plain = kids.every(n => n.localName === 'tspan' && !n.children.length &&
     [...n.attributes].every(a => ['x', 'dy', 'y', 'role'].includes(a.localName) || a.prefix));
@@ -373,7 +374,7 @@ export function readText(el) {
 export function writeText(doc, el, text) {
   const lines = text.replace(/\r/g, '').split('\n');
   const x = el.getAttribute('x') || '0', old = [...el.children].filter(c => c.localName === 'tspan');
-  if (lines.length === 1 && !old.length) { el.textContent = text; return; }
+  if (lines.length === 1 && !old.length) { const keep = [...el.children].filter(moving); el.textContent = text; el.append(...keep); return; }
   // บรรทัดที่มีอยู่แล้ว: เปลี่ยนแค่คำ คงตำแหน่งเดิม
   if (old.length === lines.length) { old.forEach((t, i) => { const l = lines[i] || NBSP; if (t.textContent !== l) t.textContent = l; }); return; }
   const first = old[0];
@@ -382,6 +383,6 @@ export function writeText(doc, el, text) {
     const t = doc.create('tspan', {x: first ? first.getAttribute('x') || x : x, dy: i ? LINE + 'em' : null});
     if (!i && first && first.hasAttribute('y')) t.setAttribute('y', first.getAttribute('y'));
     t.textContent = l || NBSP; return t;
-  }));
+  }), ...[...el.children].filter(moving));
 }
 export {XLINK, isContainer};
