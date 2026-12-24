@@ -1,5 +1,5 @@
 // ทดสอบหน้าจอจริงในเครื่องเบราว์เซอร์ (WebKitGTK = Linux, Chromium = แบบเดียวกับ WebView2 บน Windows)
-const out = [], sleep = ms => new Promise(r => setTimeout(r, ms));
+const out = [], sleep = ms => new Promise(r => setTimeout(r, ms)), WAIT = 1500; // รอได้ราว 30 วินาที เครื่อง CI ที่เพิ่งเปิดช้ากว่าปกติมาก
 const ok = (c, name, extra = '') => out.push([!!c, name, c ? '' : String(extra)]);
 const eq = (a, b, name) => ok(Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b), name, `ได้ ${JSON.stringify(a)} อยากได้ ${JSON.stringify(b)}`);
 const close = (a, b, name, tol = 0.6) => ok(Math.abs(a - b) <= tol, name, `ได้ ${a} อยากได้ ${b}`);
@@ -16,7 +16,7 @@ const open = (text, name = '/x/a.svg') => { mock.files[name] = text; mock.mtime 
 const px = (c, x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data];
 
 async function run() {
-  for (let i = 0; i < 100 && !document.body.classList.contains('ready'); i++) await sleep(30);
+  for (let i = 0; i < WAIT && !document.body.classList.contains('ready'); i++) await sleep(30);
   pad = app.stage.pad; pad.setPointerCapture = () => {};
   app.set.snap = false;
   const src = await (await fetch('/tests/fixtures/complex.svg')).text();
@@ -193,7 +193,7 @@ async function run2() {
     'ช่องว่างและขึ้นบรรทัดในโค้ด': '<text x="20" y="80" font-family="Loma" font-size="30">\n   คำแรก   \n  <tspan>คำสอง</tspan>\n </text>',
   };
   for (const [name, body] of Object.entries(cases)) {
-    await open(`<svg ${SV}>${body}</svg>`); const a = await paint(); app.run('outlineall'); for (let i = 0; i < 200 && (app.busyOutline || app.texts().length); i++) { await sleep(20); if (!app.busyOutline) break; }
+    await open(`<svg ${SV}>${body}</svg>`); const a = await paint(); app.run('outlineall'); for (let i = 0; i < WAIT && (app.busyOutline || app.texts().length); i++) { await sleep(20); if (!app.busyOutline) break; }
     const left = app.texts().length, b = await paint(), d = differ(a, b), tip = document.getElementById('toast').textContent;
     ok(!left && d.ink > 300 && d.ratio < (name.includes('หนา') ? 0.04 : 0.025), 'ข้อความเป็นเส้น: ' + name, `เหลือ ${left} หมึก ${d.ink} ต่าง ${(d.ratio * 100).toFixed(1)}% ${tip}`);
     out.push([true, `ข้อมูล: ${name} ต่างจากเดิม ${(d.ratio * 100).toFixed(2)}%${/ไม่ตรงกับเดิม/.test(tip) ? ' (ฟอนต์ไม่แน่ใจ)' : ''}`, '']);
@@ -212,12 +212,12 @@ async function run2() {
   r = await T.trace(img, {kind: 'logo', colors: 4, detail: 1, cut: true}); const q = await svgOf(r); eq(px(q, 175, 80).slice(0, 3), [255, 255, 255], 'สีขาวข้างในยังอยู่เมื่อตัดพื้นหลัง'); ok(r.paths.some(p => p.fill === '#ffffff') === true && !r.paths.some(p => /^M0 0/.test(p.d) && p.fill === '#ffffff'), 'ตัดพื้นหลังออก');
   r = await T.trace(img, {kind: 'line'}); ok(r.paths.every(p => p.fill === '#000000') && r.paths.length >= 1, 'ลายเส้นเป็นสีดำ'); r = await T.trace(img, {kind: 'photo', colors: 32, detail: 2}); ok(r.paths.length, 'โหมดภาพถ่ายทำงาน');
   await open(`<svg ${SV}><rect id="bg" width="400" height="160" fill="#eee"/><image id="pic" href="${uri}" x="100" y="20" width="120" height="120"/></svg>`); app.select([$('pic')]); app.run('traceimage');
-  for (let i = 0; i < 100 && !document.querySelector('.dialog .preview:not(.small) img'); i++) await sleep(30); await sleep(60); ok(/ชิ้น/.test(document.querySelector('.dialog').innerText), 'กล่องแปลงรูปบอกจำนวนชิ้น');
+  for (let i = 0; i < WAIT && !document.querySelector('.dialog .preview:not(.small) img'); i++) await sleep(30); await sleep(60); ok(/ชิ้น/.test(document.querySelector('.dialog').innerText), 'กล่องแปลงรูปบอกจำนวนชิ้น');
   document.querySelector('.dialog .btn.primary').click(); await sleep(60); eq($('pic').localName, 'g', 'แทนที่รูปเดิมด้วยเส้น'); const pb = box('pic'); close(pb.x, 100, 'อยู่ที่เดิม', 1.5); close(pb.width, 120, 'ขนาดเดิม', 2); close(pb.y, 40, 'คงสัดส่วน กลางกรอบ', 2); app.run('undo'); eq($('pic').localName, 'image', 'ย้อนได้');
-  mock.next = '/x/logo.png'; mock.image = uri; app.doc.savedTop = app.doc.undoStack[app.doc.undoStack.length - 1] || null; await open('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>', '/x/e.svg'); app.file = null; app.run('trace'); for (let i = 0; i < 100 && !document.querySelector('.dialog .preview:not(.small) img'); i++) await sleep(30); await sleep(60); document.querySelector('.dialog .btn.primary').click(); await sleep(100); eq([app.doc.size.w, app.file, app.base(), app.doc.dirty], [240, null, 'logo', true], 'เปิดผลเป็นไฟล์ใหม่ที่ยังไม่บันทึก');
+  mock.next = '/x/logo.png'; mock.image = uri; app.doc.savedTop = app.doc.undoStack[app.doc.undoStack.length - 1] || null; await open('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>', '/x/e.svg'); app.file = null; app.run('trace'); for (let i = 0; i < WAIT && !document.querySelector('.dialog .preview:not(.small) img'); i++) await sleep(30); await sleep(60); document.querySelector('.dialog .btn.primary').click(); await sleep(100); eq([app.doc.size.w, app.file, app.base(), app.doc.dirty], [240, null, 'logo', true], 'เปิดผลเป็นไฟล์ใหม่ที่ยังไม่บันทึก');
 
   // AI: ปิดอยู่ก่อน และเปิดด้วยคีย์
-  const A = await import('/js/ai.js'), DLG = () => document.querySelector('.dialog'), until = async f => { for (let i = 0; i < 150 && !f(); i++) await sleep(20); return f(); };
+  const A = await import('/js/ai.js'), DLG = () => document.querySelector('.dialog'), until = async f => { for (let i = 0; i < WAIT && !f(); i++) await sleep(20); return f(); };
   const src = await (await fetch('/tests/fixtures/complex.svg')).text(); await open(src); await sleep(50); const s0 = app.doc.serialize();
   app.select([]); app.run('ai'); await until(() => DLG() && DLG().querySelector('.load')); await sleep(60); ok(!document.querySelector('.model'), 'ยังไม่ต่อเน็ตจนกว่าจะกดโหลด'); DLG().querySelector('.load').click(); await until(() => document.querySelector('.model')); ok(/ออกจากเครื่อง/.test(DLG().innerText) && !mock.asked, 'ครั้งแรกเจอหน้าตั้งค่า บอกว่ารูปออกจากเครื่อง'); eq(DLG().querySelector('input[type=password]') !== null, true, 'ช่องคีย์เป็นแบบซ่อน');
   DLG().querySelector('input[type=password]').value = 'fake-key-for-test'; document.querySelectorAll('.model')[1].click(); DLG().querySelector('.btn.primary').click(); await until(() => DLG() && DLG().querySelector('textarea')); eq([mock.ai.enabled, mock.ai.model], [true, 'a/one'], 'เปิดใช้แล้ว');
@@ -241,7 +241,7 @@ async function run2() {
 }
 // ---- ชุด 0.3: หน้าโค้ด การเคลื่อนไหว เปิดจาก File Explorer
 async function run3() {
-  const src = (await (await fetch('/tests/fixtures/complex.svg')).text()).replace(/\r\n/g, '\n'), until = async f => { for (let i = 0; i < 200 && !f(); i++) await sleep(20); return f(); }, V = app.code, DLG = () => document.querySelector('.dialog');
+  const src = (await (await fetch('/tests/fixtures/complex.svg')).text()).replace(/\r\n/g, '\n'), until = async f => { for (let i = 0; i < WAIT && !f(); i++) await sleep(20); return f(); }, V = app.code, DLG = () => document.querySelector('.dialog');
   const press = re => [...DLG().querySelectorAll('.btn')].find(b => re.test(b.textContent)).click();
   // ตัวอักษรเดิมทั้งไฟล์
   await open(src); eq(app.doc.serialize(), src, 'เปิดแล้วไม่แก้ ได้ข้อความเดิมทุกตัวอักษร'); eq(app.doc.saveText(), src, 'บันทึกได้ข้อความเดิม');
