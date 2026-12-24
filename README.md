@@ -14,6 +14,7 @@ The name is Thai (ลายเส้น) for line art. It shares its look with [
 - **Combine shapes**: union, subtract, intersect.
 - **Color**: solid colors and gradients. "Colors in this file" changes one color everywhere at once.
 - **Export**: PNG and WebP (lossless or lossy), whole page, drawing only or selection, any size, transparent or colored background.
+- **Favicon**: menu > "Make a favicon" writes the whole set into a folder you pick: `favicon.ico` (16, 32 and 48 px, each drawn from the SVG), `favicon.svg`, icons for iPhone and Android, `site.webmanifest`, and the HTML to paste. You see the icon at real size first.
 - **Picture to SVG**: turn a logo, icon or line drawing (PNG, JPEG, WebP, GIF) into editable shapes. It runs on your machine. Photos work too, but break into many small pieces that are hard to edit; the app says so and shows the count first.
 - **Text to outlines**: one text or all of them, so Thai looks the same on machines without the font. The words can no longer be edited after that (undo works; the original words stay in `aria-label`).
 - **Ask AI** (off until you turn it on): type what to change and compare before and after. Nothing changes until you accept.

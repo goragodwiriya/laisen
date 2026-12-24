@@ -123,6 +123,6 @@ export function exportDialog(app) {
     refresh();
     return [h('div', {class: 'split'}, left, h('div', {class: 'card side'}, h('h3', {}, t('ตัวอย่าง')), prev, info)),
       hasMotion(app.doc) || hasOther(app.doc) ? h('p', {class: 'muted'}, t('ขยับเมื่อเปิดไฟล์ SVG ในเบราว์เซอร์ ส่วน PNG และ WebP ที่ส่งออกเป็นภาพนิ่ง')) : '',
-      h('div', {class: 'row end'}, h('button', {type: 'button', class: 'btn ghost', onclick: () => close(null)}, t('ยกเลิก')), btn)];
+      h('div', {class: 'row end'}, h('button', {type: 'button', class: 'btn ghost', style: 'margin-right:auto', onclick: () => { close(null); app.run('favicon'); }}, icon('app-window', 18), t('สร้าง favicon สำหรับเว็บ…')), h('button', {type: 'button', class: 'btn ghost', onclick: () => close(null)}, t('ยกเลิก')), btn)];
   }, {wide: true});
 }

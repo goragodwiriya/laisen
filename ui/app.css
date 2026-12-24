@@ -130,3 +130,7 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
 .code-sel{background:var(--soft)}.code-badline{background:color-mix(in srgb,var(--danger) 16%,transparent)}.code-chip{padding:0 7px;border-radius:6px;background:var(--sunken);color:var(--muted);cursor:pointer;font-size:12px}
 @media(max-width:1200px){.main-btns .btn{padding:0 9px}}
 @media(max-width:1130px){.main-btns{gap:4px}.main-btns .btn:not(.primary){font-size:0;gap:0;width:36px;padding:0}.actions .icon-btn{width:30px}}
+.fav{display:grid;gap:9px}.fav canvas{display:block}.fav figure{margin:0;display:grid;gap:4px;justify-items:center}.fav figcaption{font-size:12px;color:var(--muted)}.sizes{align-items:end;gap:18px}
+.tabs{background:#dee1e6;border-radius:9px 9px 0 0;padding:6px 8px 0}.tabs.dark{background:#1f2024}.tab{display:flex;align-items:center;gap:8px;background:#fff;color:#1f2024;border-radius:8px 8px 0 0;padding:7px 12px;width:190px;font-size:12px}.tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dark .tab{background:#3c3d42;color:#e8e9ec}
+.fav canvas.zoom{width:80px;height:80px;image-rendering:pixelated;border:1px solid var(--border)}.ios canvas,.android canvas{width:60px;height:60px}.ios,.android{overflow:hidden;border-radius:14px;box-shadow:0 0 0 1px var(--border)}.android{border-radius:50%}
+.snip{margin:0;padding:12px;border-radius:10px;background:var(--sunken);font:12.5px/1.6 ui-monospace,Consolas,"DejaVu Sans Mono",monospace;overflow:auto;user-select:text;-webkit-user-select:text}

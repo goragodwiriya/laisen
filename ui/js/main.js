@@ -6,6 +6,7 @@ import {Stage} from './stage.js';
 import {Tools} from './tools.js';
 import {Panel, typeName} from './panel.js';
 import {exportDialog, areas} from './exporter.js';
+import {faviconDialog} from './favicon.js';
 import {h, icon, iconBtn, toast, menu, popover, closePop, dialog, dialogOpen, ask, numField, chips} from './ui.js';
 import {traceDialog, traceSvg, loadImage} from './tracer.js';
 import {outlineText, OutlineError} from './outline.js';
@@ -99,6 +100,7 @@ class App {
     menu(a, [{icon: 'file-plus-2', label: t('ไฟล์ใหม่'), key: 'Ctrl+N', run: () => this.run('new')}, {icon: 'save', label: t('บันทึกเป็น…'), key: 'Ctrl+Shift+S', disabled: !this.doc, run: () => this.run('saveas')},
       {icon: 'image-plus', label: t('แทรกรูปภาพ…'), disabled: !this.doc, run: () => this.run('image')},
       {icon: 'image-up', label: t('แปลงรูปเป็น SVG…'), run: () => this.run('trace')}, {icon: 'type-outline', label: t('แปลงข้อความทั้งหมดเป็นเส้น'), disabled: !this.texts().length, run: () => this.run('outlineall')},
+      {icon: 'app-window', label: t('สร้าง favicon สำหรับเว็บ…'), disabled: !this.doc, run: () => this.run('favicon')},
       {icon: 'code-xml', label: t('ดูและแก้โค้ด SVG'), key: 'Ctrl+Shift+X', disabled: !this.doc, on: this.code.on, run: () => this.run('code')},
       {icon: 'sparkles', label: t('ตั้งค่า AI…'), run: () => aiSettings(this)}, {icon: 'file-input', label: t('เปิดไฟล์ .svg ด้วย Laisen…'), run: () => assocDialog(this)}, '-',
       {icon: 'sun', label: t('ธีมสว่าง'), on: th === 'light', run: () => setTheme('light')}, {icon: 'moon', label: t('ธีมมืด'), on: th === 'dark', run: () => setTheme('dark')}, {icon: 'monitor', label: t('ธีมตามระบบ'), on: th === 'system', run: () => setTheme('system')}, '-',
@@ -402,6 +404,7 @@ class App {
       case 'save': this.save(); break;
       case 'saveas': this.save(true); break;
       case 'export': this.tools.finishPen(); if (this.tools.name === 'node') this.tools.set('select'); exportDialog(this); break;
+      case 'favicon': this.tools.finishPen(); if (this.tools.name === 'node') this.tools.set('select'); faviconDialog(this); break;
       case 'image': go.ImageDialog().then(p => p && this.addImage(p)); break;
       case 'trace': this.traceFile(); break;
       case 'traceimage': this.traceImage(); break;

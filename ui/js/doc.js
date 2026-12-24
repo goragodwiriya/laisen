@@ -327,7 +327,7 @@ export class SvgDoc extends EventTarget {
   v(el) { return this.s2v.get(el); }
 
   /** SVG ที่กรองแล้วสำหรับวาดเป็นภาพ area = ส่วนของหน้า (หน่วยของหน้า) หรือ null = ทั้งหน้า */
-  renderable({w, h, area = null, only = null, background = null, noForeign = false, motion = null}) {
+  renderable({w, h, area = null, only = null, background = null, noForeign = false, motion = null, frame = null}) {
     this.flush();
     const d = document.implementation.createDocument(SVG, 'svg', null), out = d.documentElement;
     const map = only ? new Map() : null;
@@ -353,7 +353,7 @@ export class SvgDoc extends EventTarget {
     r.setAttribute('style', (r.getAttribute('style') || '').replace(/;?\s*$/, ';') + lock);
     setRoot(0, 0, pw, ph);
     const m = pageMatrix(this);          // หน่วยใน viewBox -> หน่วยของหน้า
-    const a = area ? G.mapBox(m, area) : {x: 0, y: 0, width: pw, height: ph};
+    const a = frame || (area ? G.mapBox(m, area) : {x: 0, y: 0, width: pw, height: ph});
     out.setAttribute('viewBox', [a.x, a.y, a.width, a.height].map(f).join(' '));
     out.setAttribute('preserveAspectRatio', 'none');
     if (background) {
