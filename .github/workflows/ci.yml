@@ -49,10 +49,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: {path: dl, merge-multiple: true}
       - run: |
-          mkdir out && cp dl/*.deb dl/*.exe out/ && cd out && sha256sum * > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Laisen ${GITHUB_REF_NAME#v}" --generate-notes ./*
+          # ชื่อไฟล์คงที่ทุกรุ่น ปุ่มดาวน์โหลดบนหน้าเว็บ (releases/latest/download/...) จึงไม่ต้องแก้
+          mkdir out && cp dl/laisen_*_amd64.deb out/laisen_amd64.deb && cp dl/Laisen-*-windows-x64.exe out/Laisen-windows-x64.exe
+          cd out && sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Laisen ${GITHUB_REF_NAME#v}" --notes-file ../.github/release-notes.md --generate-notes ./*
         env:
           GH_TOKEN: ${{ github.token }}

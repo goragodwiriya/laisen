@@ -3,7 +3,9 @@
 An easy SVG editor for Windows and Linux. Open a file, change it, save it, or export it as PNG or WebP.
 The name is Thai (ลายเส้น) for line art. It shares its look with [Kanok](https://github.com/goragodwiriya/kanok). · [ภาษาไทย](README.th.md)
 
-![Laisen](docs/main.png)
+[Website and downloads](https://goragodwiriya.github.io/laisen/)
+
+![Laisen](docs/site/main-en.webp)
 
 ## What it does
 
@@ -45,8 +47,8 @@ Laisen does not use the network unless you use the AI feature. It works through 
 
 Get the files from [Releases](https://github.com/goragodwiriya/laisen/releases).
 
-- **Windows 10/11 (x64)**: run `Laisen-<version>-windows-x64.exe`, no installation. It uses WebView2, which is part of Windows 11 and updated Windows 10. The file is not code-signed, so SmartScreen may ask first.
-- **Linux (amd64; Ubuntu 22.04+, Debian 12+, Mint 21+)**: `sudo apt install ./laisen_<version>_amd64.deb`
+- **Windows 10/11 (x64)**: run `Laisen-windows-x64.exe`, no installation. It uses WebView2, which is part of Windows 11 and updated Windows 10. The file is not code-signed, so SmartScreen may ask first.
+- **Linux (amd64; Ubuntu 22.04+, Debian 12+, Mint 21+)**: `sudo apt install ./laisen_amd64.deb`
 
 ## Limits
 
