@@ -61,6 +61,8 @@ export class Panel {
         const a = app.areas().find(x => x.id === 'drawing'); if (!a) { toast(t('ยังไม่มีรูปในหน้า')); return; }
         canvas(a.area);
       }}, icon('maximize', 18), t('ตัดขอบให้พอดีรูป'))),
+      app.texts().length ? h('section', {}, h('h3', {}, t('ข้อความ')), h('p', {class: 'muted'}, t('แปลงเป็นเส้นแล้ว เครื่องที่ไม่มีฟอนต์ก็เห็นเหมือนกัน แต่จะแก้คำไม่ได้อีก')),
+        h('button', {type: 'button', class: 'btn full', onclick: () => app.run('outlineall')}, icon('type-outline', 18), t('แปลงข้อความเป็นเส้น ({n})', {n: app.texts().length}))) : null,
       cs.length ? h('section', {}, h('h3', {}, t('สีในรูป')), h('p', {class: 'muted'}, t('กดที่สีเพื่อเปลี่ยนทุกที่ที่ใช้สีนั้น')),
         h('div', {class: 'swatches wide'}, cs.slice(0, 40).map(c => this.docColor(c)))) : null,
       this.unsafe(),
@@ -92,6 +94,7 @@ export class Panel {
       h('section', {class: 'title'}, h('h3', {}, one ? app.label(one) : t('เลือก {n} ชิ้น', {n: sel.length})), one ? h('small', {}, typeName(one)) : null),
       edit ? this.nodes(edit) : null,
       one && one.localName === 'text' ? this.text(one) : null,
+      one && one.localName === 'image' ? h('section', {}, h('button', {type: 'button', class: 'btn full', onclick: () => app.run('traceimage')}, icon('image-up', 18), t('แปลงรูปนี้เป็นเส้น…'))) : null,
       this.geometry(sel, one),
       shapes.length ? this.paint('fill', t('สีพื้น'), shapes) : null,
       shapes.length ? this.paint('stroke', t('เส้นขอบ'), shapes) : null,
@@ -242,7 +245,8 @@ export class Panel {
         iconBtn(ic, label, () => this.edit(() => {
           const b = E.rootBox(doc, el); put('text-anchor', v); doc.flush();
           const n = E.rootBox(doc, el); if (b && n) E.transformBy(doc, el, G.translate(b.x - n.x, 0));     // คงที่เดิมบนหน้า
-        }), {class: 'icon-btn' + (anchor === v ? ' on' : '')}))));
+        }), {class: 'icon-btn' + (anchor === v ? ' on' : '')}))),
+      h('button', {type: 'button', class: 'btn small', title: t('แปลงเป็นเส้นแล้ว เครื่องที่ไม่มีฟอนต์ก็เห็นเหมือนกัน แต่จะแก้คำไม่ได้อีก'), onclick: () => app.run('outline')}, icon('type-outline', 16), t('แปลงเป็นเส้น')));
   }
 
   // ---------------------------------------------------------- เลเยอร์
