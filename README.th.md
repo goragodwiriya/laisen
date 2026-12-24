@@ -3,7 +3,9 @@
 โปรแกรมแก้ไข SVG ที่ใช้ง่าย สำหรับ Windows และ Linux เปิดไฟล์ แก้ แล้วบันทึก หรือส่งออกเป็น PNG หรือ WebP
 หน้าตาชุดเดียวกับ [Kanok](https://github.com/goragodwiriya/kanok) · [English](README.md)
 
-![Laisen](docs/main.png)
+[หน้าเว็บและดาวน์โหลด](https://goragodwiriya.github.io/laisen/)
+
+![Laisen](docs/site/main-th.webp)
 
 ## ทำอะไรได้
 
@@ -25,8 +27,8 @@
 
 ดาวน์โหลดจาก [Releases](https://github.com/goragodwiriya/laisen/releases)
 
-- **Windows 10/11 (x64)**: เปิด `Laisen-<รุ่น>-windows-x64.exe` ได้เลย ไม่ต้องติดตั้ง ใช้ WebView2 ที่มากับ Windows 11 และ Windows 10 ที่อัปเดตแล้ว ไฟล์ยังไม่ได้เซ็นรับรอง SmartScreen จึงอาจถามก่อน
-- **Linux (amd64; Ubuntu 22.04+, Debian 12+, Mint 21+)**: `sudo apt install ./laisen_<รุ่น>_amd64.deb`
+- **Windows 10/11 (x64)**: เปิด `Laisen-windows-x64.exe` ได้เลย ไม่ต้องติดตั้ง ใช้ WebView2 ที่มากับ Windows 11 และ Windows 10 ที่อัปเดตแล้ว ไฟล์ยังไม่ได้เซ็นรับรอง SmartScreen จึงอาจถามก่อน
+- **Linux (amd64; Ubuntu 22.04+, Debian 12+, Mint 21+)**: `sudo apt install ./laisen_amd64.deb`
 
 ## ข้อจำกัด
 

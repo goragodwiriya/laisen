@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laisen โปรแกรมแก้ไข SVG</title>
+<meta name="description" content="Laisen (ลายเส้น) โปรแกรมแก้ไขไฟล์ SVG ที่ใช้ง่าย สำหรับ Windows และ Linux ส่งออกเป็น PNG หรือ WebP ฟรีและเปิดโค้ด · An easy, free and open-source SVG editor for Windows and Linux.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Laisen โปรแกรมแก้ไข SVG">
+<meta property="og:description" content="แก้ไฟล์ SVG ง่าย ๆ แล้วส่งออกเป็น PNG หรือ WebP ฟรี สำหรับ Windows และ Linux">
+<meta property="og:url" content="https://goragodwiriya.github.io/laisen/">
+<meta property="og:image" content="https://goragodwiriya.github.io/laisen/site/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://goragodwiriya.github.io/laisen/">
+<link rel="icon" href="site/icon.svg" type="image/svg+xml">
+<link rel="preload" href="site/Kanit-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site/style.css">
+<!-- สองภาษาอยู่คู่กันในหน้านี้: lang="th" กับ lang="en" CSS แสดงภาษาเดียวตาม <html lang> -->
+<script>{let l;try{l=localStorage.getItem('laisen-lang')}catch{}
+if(location.hash==='#en'||location.hash==='#th')l=location.hash.slice(1);
+document.documentElement.lang=l||((navigator.language||'th').startsWith('th')?'th':'en')}</script>
+</head>
+<body>
+
+<header class="hero">
+  <svg id="scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMaxYMax slice" role="group" aria-label="Andaman">
+    <defs>
+      <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient>
+      <linearGradient id="g-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sea)"/><stop offset="1" stop-color="var(--deep)"/></linearGradient>
+      <clipPath id="clip"><path class="isle"/></clipPath>
+    </defs>
+    <rect width="1600" height="642" fill="url(#g-sky)"/>
+    <circle cx="980" cy="400" r="112" fill="var(--sun)"/>
+    <g fill="none" stroke="var(--boat)" stroke-width="5" stroke-linecap="round" transform="translate(372 40)"><path d="M762 260c14-16 28-14 36 2c8-16 24-18 38-4"/><path d="M846 208c11-12 21-11 28 2c7-12 18-14 29-3"/><path d="M720 198c9-10 18-9 23 1c6-10 15-11 24-2"/></g>
+    <path fill="var(--far)" d="M0 640V588C60 580 90 540 150 540C214 540 230 590 300 590C360 590 372 556 420 554C470 552 490 586 600 584C660 582 668 500 716 494C770 488 778 574 832 580C900 588 1130 590 1180 566C1216 548 1214 440 1262 432C1318 424 1322 520 1364 528C1410 536 1416 470 1464 468C1520 466 1540 530 1600 536V640Z"/>
+    <path fill="var(--mid)" d="M180 640C230 634 236 600 250 584C266 566 300 566 316 586C330 604 344 622 420 640ZM1088 640C1122 632 1136 606 1140 560C1146 500 1164 470 1200 468C1240 466 1254 500 1262 548C1270 596 1300 610 1340 616C1400 624 1500 624 1600 610V640Z"/>
+    <path class="isle" fill="var(--isle)"/>
+    <path clip-path="url(#clip)" fill="#04302d" fill-opacity=".38" d="M1425 660C1462 600 1452 520 1462 440C1470 350 1490 200 1560 0H1700V660Z"/>
+    <rect y="640" width="1600" height="361" fill="url(#g-sea)"/>
+    <g fill="var(--sun)" opacity=".85"><rect x="884" y="654" width="196" height="10" rx="5"/><rect x="918" y="682" width="150" height="9" rx="4.500"/><rect x="872" y="710" width="128" height="9" rx="4.500"/><rect x="1016" y="710" width="58" height="9" rx="4.500"/><rect x="930" y="740" width="116" height="8" rx="4"/><rect x="960" y="770" width="60" height="8" rx="4"/></g>
+    <g fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="6" stroke-linecap="round"><path d="M96 720q26-14 52 0t52 0"/><path d="M1240 728q26-14 52 0t52 0t52 0"/><path d="M1120 818q30-16 60 0t60 0"/><path d="M60 850q30-16 60 0t60 0t60 0"/><path d="M1380 846q30-16 60 0t60 0"/></g>
+    <path fill="#04302d" fill-opacity=".5" d="M352 838H862C820 866 760 880 640 880C500 880 400 868 352 838Z"/>
+    <g class="bob">
+      <path fill="var(--sun)" d="M470 640C520 616 640 612 712 632L722 652C640 638 540 640 462 662Z"/>
+      <path fill="none" stroke="#3d1507" stroke-width="8" d="M490 654V766M596 644V768M702 650V764"/>
+      <path fill="var(--boat)" d="M300 742C380 772 500 780 620 776C740 772 830 744 890 640C900 622 906 596 908 566L930 560C936 640 914 730 868 790C838 830 800 842 740 844H450C380 844 330 806 300 742Z"/>
+      <path fill="var(--stripe)" d="M318 772C400 802 520 808 640 802C750 796 836 768 890 700C884 716 878 772 868 790C780 826 700 826 620 828C500 830 390 826 336 800Z"/>
+      <path fill="#e63946" d="M906 588C890 596 872 594 866 610C882 618 898 612 908 606C904 640 888 660 880 700C900 680 918 650 922 606Z"/><path fill="var(--sun)" d="M904 604C916 612 926 610 934 602L936 616C926 624 912 624 903 618Z"/><path fill="var(--stripe)" d="M905 576C916 584 928 582 934 574L935 588C926 596 912 594 904 590Z"/>
+      <path fill="none" stroke="#3d1507" stroke-width="9" stroke-linecap="round" d="M352 752L196 832"/>
+    </g>
+    <g id="nodes"></g>
+  </svg>
+
+  <nav class="wrap">
+    <a class="brand" href="#top"><img src="site/icon.svg" alt="" width="36" height="36">Laisen</a>
+    <a href="#features"><span lang="th">ทำอะไรได้</span><span lang="en">Features</span></a>
+    <a href="#ai">AI</a>
+    <a href="https://github.com/goragodwiriya/laisen">GitHub</a>
+    <button id="lang" type="button"><span lang="th">English</span><span lang="en">ภาษาไทย</span></button>
+  </nav>
+
+  <div class="wrap intro" id="top">
+    <h1><span lang="th">แก้ไฟล์ SVG ได้ง่าย<br>บน Windows และ Linux</span><span lang="en">An easy SVG editor<br>for Windows and Linux</span></h1>
+    <p lang="th">เปิดไฟล์ ขยับเส้น เปลี่ยนสี แล้วบันทึกหรือส่งออกเป็น PNG กับ WebP ใช้ฟรีและเปิดโค้ด</p>
+    <p lang="en">Open a file, move the lines, change the colors, then save it or export PNG and WebP. Free and open source.</p>
+    <p class="cta">
+      <a class="btn" href="https://github.com/goragodwiriya/laisen/releases/latest/download/Laisen-windows-x64.exe"><span lang="th">ดาวน์โหลดสำหรับ Windows</span><span lang="en">Download for Windows</span></a>
+      <a class="btn line" href="https://github.com/goragodwiriya/laisen/releases/latest/download/laisen_amd64.deb"><span lang="th">สำหรับ Linux (.deb)</span><span lang="en">For Linux (.deb)</span></a>
+    </p>
+  </div>
+
+  <div class="wrap try">
+    <p><span lang="th">ภาพนี้เป็น SVG ลากจุดบนเกาะ หรือกดสีเพื่อเปลี่ยนทุกที่ที่ใช้สีนั้น</span><span lang="en">This picture is an SVG. Drag the points on the island, or pick a color to change it everywhere it is used.</span></p>
+    <div id="swatches"></div>
+    <button id="reset" type="button" hidden><span lang="th">คืนภาพเดิม</span><span lang="en">Reset</span></button>
+  </div>
+</header>
+
+<main>
+  <section class="deep show">
+    <div class="wrap">
+      <h2><span lang="th"><i>เครื่องมืออยู่ซ้าย</i> <i>ค่าของชิ้นที่เลือกอยู่ขวา</i></span><span lang="en">Tools on the left, the selected shape on the right</span></h2>
+      <p lang="th">คลิกเพื่อเลือก ลากเพื่อย้าย ดับเบิลคลิกเพื่อแก้จุดหรือข้อความ หน้าจอมีภาษาไทยและอังกฤษ ธีมสว่างและมืด</p>
+      <p lang="en">Click to select, drag to move, double-click to edit points or text. The app speaks Thai and English and has a light and a dark theme.</p>
+      <picture lang="th"><source media="(prefers-color-scheme:dark)" srcset="site/main-dark-th-s.webp 900w, site/main-dark-th.webp 1760w" sizes="(max-width:1200px) 94vw, 1160px"><img src="site/main-th.webp" srcset="site/main-th-s.webp 900w, site/main-th.webp 1760w" sizes="(max-width:1200px) 94vw, 1160px" width="1760" height="1120" loading="lazy" alt="หน้าต่าง Laisen เปิดภาพเรือหางยาวในทะเล เรือถูกเลือกอยู่ แผงด้านขวาแสดงตำแหน่ง ขนาด และสี"></picture>
+      <picture lang="en"><source media="(prefers-color-scheme:dark)" srcset="site/main-dark-en-s.webp 900w, site/main-dark-en.webp 1760w" sizes="(max-width:1200px) 94vw, 1160px"><img src="site/main-en.webp" srcset="site/main-en-s.webp 900w, site/main-en.webp 1760w" sizes="(max-width:1200px) 94vw, 1160px" width="1760" height="1120" loading="lazy" alt="The Laisen window with a drawing of a long-tail boat at sea. The boat is selected and the panel on the right shows its position, size and colors"></picture>
+    </div>
+  </section>
+
+  <!-- เพิ่มความสามารถใหม่: คัดลอก <article> หนึ่งชุด ใส่ภาพคู่ -th / -en แล้วใส่เมื่ออยู่ในรุ่นที่ดาวน์โหลดได้แล้ว -->
+  <section id="features">
+    <div class="wrap">
+      <article>
+        <div><h2><span lang="th">แก้เส้นทีละจุด</span><span lang="en">Edit a path point by point</span></h2>
+          <p lang="th">ดับเบิลคลิกที่รูป แล้วลากจุดหรือก้านโค้ง เพิ่มจุดได้ด้วยดับเบิลคลิกบนเส้น จะวาดเส้นใหม่ด้วยปากกาก็ได้</p>
+          <p lang="en">Double-click a shape, then drag its points and curve handles. Double-click the line to add a point, or draw a new path with the pen.</p></div>
+        <img lang="th" src="site/nodes-th.webp" width="1100" height="739" loading="lazy" alt="แก้จุดของเกาะในโปรแกรม มีก้านปรับความโค้งที่จุดบนสุด"><img lang="en" src="site/nodes-en.webp" width="1100" height="739" loading="lazy" alt="Editing the island's points in the app, with curve handles on the top point">
+      </article>
+      <article>
+        <div><h2><span lang="th">แปลงโลโก้จาก PNG เป็น SVG</span><span lang="en">Turn a PNG logo into SVG</span></h2>
+          <p lang="th">เลือกจำนวนสีและความละเอียด ดูตัวอย่างกับจำนวนชิ้นก่อนใช้ รูปไม่ออกจากเครื่อง เหมาะกับโลโก้ ไอคอน และลายเส้น ส่วนภาพถ่ายจะแตกเป็นชิ้นเล็กจำนวนมากและแก้ต่อยาก</p>
+          <p lang="en">Pick how many colors and how much detail, and see the result and its shape count first. The picture stays on your computer. Best for logos, icons and line drawings. Photos break into many small pieces that are hard to edit.</p></div>
+        <img class="dlg" lang="th" src="site/trace-th.webp" width="1240" height="862" loading="lazy" alt="หน้าต่างแปลงรูปเป็น SVG แสดงโลโก้ร้านกาแฟเดิมและผลที่ได้ 18 ชิ้น"><img class="dlg" lang="en" src="site/trace-en.webp" width="1240" height="862" loading="lazy" alt="The Image to SVG dialog with a cafe logo and the result in 26 shapes">
+      </article>
+      <article>
+        <div><h2><span lang="th">ข้อความไทยเห็นเหมือนกันทุกเครื่อง</span><span lang="en">Text that looks the same everywhere</span></h2>
+          <p lang="th">แปลงข้อความเป็นเส้น แล้วเครื่องที่ไม่มีฟอนต์ก็เห็นตรงกัน สระและวรรณยุกต์อยู่ถูกที่ แปลงแล้วจะแก้คำไม่ได้ แต่กดย้อนกลับได้</p>
+          <p lang="en">Convert text to outlines and it looks right even without the font, Thai vowels and tone marks included. The words can't be edited after that, but undo brings them back.</p></div>
+        <img lang="th" src="site/outline-th.webp" width="1100" height="739" loading="lazy" alt="คำว่าอันดามันที่แปลงเป็นเส้นแล้ว เห็นจุดรอบตัวอักษร"><img lang="en" src="site/outline-en.webp" width="1100" height="739" loading="lazy" alt="The word Andaman as outlines, with points around each letter">
+      </article>
+      <article>
+        <div><h2><span lang="th">ส่งออก PNG และ WebP ตามขนาดที่ต้องใช้</span><span lang="en">Export PNG and WebP at the size you need</span></h2>
+          <p lang="th">ทั้งหน้า พอดีรูป หรือเฉพาะชิ้นที่เลือก พื้นโปร่งใสหรือใส่สี และเห็นขนาดไฟล์ก่อนกดส่งออก</p>
+          <p lang="en">The whole page, just the drawing or only what you selected, on a transparent or colored background. You see the file size before you export.</p></div>
+        <img class="dlg" lang="th" src="site/export-th.webp" width="1240" height="857" loading="lazy" alt="หน้าต่างส่งออกเป็นภาพ เลือกชนิดไฟล์ ขนาด และพื้นหลัง พร้อมตัวอย่าง"><img class="dlg" lang="en" src="site/export-en.webp" width="1240" height="857" loading="lazy" alt="The Export as image dialog with file type, size, background and a preview">
+      </article>
+      <ul class="more">
+        <li><b><span lang="th">รวมและเจาะรูปทรง</span><span lang="en">Combine shapes</span></b><span lang="th">รวม เจาะ หรือเก็บเฉพาะส่วนที่ซ้อน</span><span lang="en">Union, subtract or intersect</span></li>
+        <li><b><span lang="th">สีเดียวและไล่สี</span><span lang="en">Solid colors and gradients</span></b><span lang="th">เปลี่ยนสีหนึ่งพร้อมกันทั้งไฟล์ได้</span><span lang="en">Change one color across the whole file</span></li>
+        <li><b><span lang="th">เลเยอร์และกลุ่ม</span><span lang="en">Layers and groups</span></b><span lang="th">ซ่อน ล็อก จัดลำดับ และจัดแนว</span><span lang="en">Hide, lock, reorder and align</span></li>
+        <li><b><span lang="th">วางจากโปรแกรมอื่น</span><span lang="en">Paste from other programs</span></b><span lang="th">วางโค้ด SVG หรือเส้น path ได้เลย</span><span lang="en">SVG code and path data paste as shapes</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="deep keep">
+    <div class="wrap">
+      <h2><span lang="th"><i>เลื่อนดวงอาทิตย์ 10 พิกเซล</i> <i>ไฟล์เปลี่ยนที่เดียว</i></span><span lang="en">Move the sun by 10 pixels and one number changes</span></h2>
+      <pre><code><span class="del">- &lt;circle id="sun" cx="<b>980</b>" cy="400" r="112" fill="#fff3d6"/&gt;</span>
+<span class="add">+ &lt;circle id="sun" cx="<b>990</b>" cy="400" r="112" fill="#fff3d6"/&gt;</span></code></pre>
+      <div class="cols">
+        <p lang="th">ส่วนที่โปรแกรมไม่รู้จัก เช่น ข้อมูลของ Inkscape คอมเมนต์ และภาพเคลื่อนไหว ยังอยู่ครบเมื่อบันทึก</p>
+        <p lang="en">Parts the app doesn't know, such as Inkscape data, comments and animations, are still there after you save.</p>
+        <p lang="th">สคริปต์ในไฟล์ไม่ทำงาน และโปรแกรมไม่โหลดสิ่งที่ไฟล์ลิงก์ไว้ จึงเปิดไฟล์จากคนอื่นดูได้</p>
+        <p lang="en">Scripts in a file never run and nothing it links to is loaded, so you can look inside files from other people.</p>
+        <p lang="th">ถ้าโปรแกรมอื่นแก้ไฟล์เดียวกันระหว่างนั้น จะเตือนก่อนบันทึกทับ</p>
+        <p lang="en">If another program changes the same file meanwhile, you are warned before saving over it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="ai" class="gold">
+    <div class="wrap split">
+      <div><h2><span lang="th"><i>ให้ AI ช่วยแก้ได้</i> <i>แต่ปิดไว้จนกว่าคุณจะเปิด</i></span><span lang="en">AI can help, and it's off until you turn it on</span></h2>
+        <p lang="th">พิมพ์สิ่งที่อยากแก้ แล้วเทียบภาพก่อนกับหลัง ไฟล์ยังไม่เปลี่ยนจนกว่าจะกดใช้ ผลที่ได้ขึ้นกับโมเดลที่เลือก</p>
+        <p lang="en">Type what you want changed and compare before and after. The file stays as it was until you accept. How good the result is depends on the model you pick.</p></div>
+      <dl>
+        <dt><span lang="th">ใช้คีย์ของคุณเอง</span><span lang="en">Your own key</span></dt>
+        <dd lang="th">ทำงานผ่าน <a href="https://openrouter.ai">OpenRouter</a> และหักเครดิตจากบัญชีของคุณที่นั่น</dd><dd lang="en">It works through <a href="https://openrouter.ai">OpenRouter</a> and uses the credit in your account there.</dd>
+        <dt><span lang="th">อะไรออกจากเครื่อง</span><span lang="en">What leaves your computer</span></dt>
+        <dd lang="th">เมื่อกดส่ง ภาพที่กำลังแก้ ข้อความในภาพ และคำสั่ง จะไปที่ OpenRouter และผู้ให้บริการของโมเดล</dd><dd lang="en">When you press Send, the drawing, the text in it and your request go to OpenRouter and the model's provider.</dd>
+        <dt><span lang="th">ถ้าไม่ใช้ AI</span><span lang="en">Without AI</span></dt>
+        <dd lang="th">โปรแกรมไม่ต่ออินเทอร์เน็ตเลย</dd><dd lang="en">The app doesn't use the internet at all.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="download" class="deep">
+    <div class="wrap">
+      <h2><span lang="th">ดาวน์โหลด Laisen</span><span lang="en">Download Laisen</span></h2>
+      <div class="os">
+        <div><h3>Windows</h3>
+          <p lang="th">Windows 10 หรือ 11 แบบ 64 บิต ดับเบิลคลิกไฟล์แล้วใช้ได้เลย ไม่ต้องติดตั้ง</p><p lang="en">Windows 10 or 11, 64-bit. Double-click the file to run it, no installation.</p>
+          <a class="btn" href="https://github.com/goragodwiriya/laisen/releases/latest/download/Laisen-windows-x64.exe"><span lang="th">ดาวน์โหลด .exe</span><span lang="en">Download .exe</span></a>
+          <p class="fine" lang="th">Windows อาจเตือนว่าไม่รู้จักผู้ผลิต เพราะไฟล์ยังไม่ได้เซ็นรับรอง โหลดจากหน้านี้หรือจาก GitHub ของโครงการเท่านั้น</p><p class="fine" lang="en">Windows may warn about an unknown publisher because the file isn't signed yet. Only download it from here or from the project's GitHub.</p></div>
+        <div><h3>Linux</h3>
+          <p lang="th">Ubuntu 22.04, Debian 12, Linux Mint 21 ขึ้นไป แบบ 64 บิต (amd64)</p><p lang="en">Ubuntu 22.04, Debian 12, Linux Mint 21 or newer, 64-bit (amd64).</p>
+          <a class="btn" href="https://github.com/goragodwiriya/laisen/releases/latest/download/laisen_amd64.deb"><span lang="th">ดาวน์โหลด .deb</span><span lang="en">Download .deb</span></a>
+          <p class="fine"><span lang="th">ติดตั้งในโฟลเดอร์ที่โหลดไว้ด้วยคำสั่งนี้</span><span lang="en">Then install it from the download folder:</span><br><code>sudo apt install ./laisen_amd64.deb</code></p></div>
+      </div>
+      <p class="links"><a href="https://github.com/goragodwiriya/laisen/releases/latest/download/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/goragodwiriya/laisen/releases"><span lang="th">ทุกรุ่นและสิ่งที่เปลี่ยน</span><span lang="en">All versions and changes</span></a></p>
+
+      <div class="know"><h3><span lang="th">ควรรู้ก่อนใช้</span><span lang="en">Good to know</span></h3>
+        <ul lang="th"><li>ยังเป็นรุ่นแรก ๆ บน Windows ผ่านการทดสอบอัตโนมัติ แต่ยังไม่ได้ลองใช้งานจริงมากนัก เก็บสำเนาไฟล์สำคัญไว้ก่อน</li><li>ภาพเคลื่อนไหวยังอยู่ในไฟล์แต่ไม่เล่นในโปรแกรม</li><li>รูปที่ลิงก์จากนอกไฟล์ไม่แสดงและไม่ติดไปในภาพที่ส่งออก</li><li>ข้อความตามเส้น ข้อความแนวตั้ง และภาษาที่เขียนจากขวาไปซ้าย ยังแปลงเป็นเส้นไม่ได้</li></ul>
+        <ul lang="en"><li>This is an early release. On Windows it passes automated tests but has had little hands-on use, so keep a copy of important files.</li><li>Animations stay in the file but don't play in the app.</li><li>Images linked from outside the file are not shown or exported.</li><li>Text on a path, vertical text and right-to-left text can't be converted to outlines yet.</li></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>Laisen</b> <span lang="th">มาจากคำว่า "ลายเส้น" ใช้และแก้โค้ดต่อได้ฟรีตามสัญญาอนุญาต MIT</span><span lang="en">is Thai (ลายเส้น) for line art. Free to use and change under the MIT license.</span></p>
+    <p class="links"><a href="https://github.com/goragodwiriya/laisen"><span lang="th">โค้ดบน GitHub</span><span lang="en">Code on GitHub</span></a><a href="https://github.com/goragodwiriya/laisen/issues"><span lang="th">แจ้งปัญหา</span><span lang="en">Report a problem</span></a><a href="https://github.com/goragodwiriya/kanok"><span lang="th">Kanok โปรแกรมทำฟอนต์ไอคอน</span><span lang="en">Kanok, the icon font editor</span></a></p>
+  </div>
+</footer>
+<script src="site/page.js"></script>
+</body>
+</html>
