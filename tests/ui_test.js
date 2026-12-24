@@ -239,8 +239,75 @@ async function run2() {
   mock.reply = {ops: [{op: 'recolor', map: {'#e11d48': '#000001'}}]}; DLG().querySelector('.btn.primary').click(); await until(() => document.querySelectorAll('.pair figure').length === 2); [...DLG().querySelectorAll('.btn')].find(x => /ใช้แบบนี้/.test(x.textContent)).click(); await sleep(60); eq(D.getProp(app.doc, $('box'), 'fill'), 'rgb(0, 0, 1)', 'เปลี่ยนสีเฉพาะชิ้น'); ok(app.doc.serialize().includes('.red { fill: #e11d48'), 'ไม่แตะ CSS ที่ใช้ร่วม'); app.run('undo');
   ok(!JSON.stringify(mock.saved).includes('fake-key') && !(mock.settings || '').includes('fake-key'), 'คีย์ไม่อยู่ในไฟล์หรือการตั้งค่าทั่วไป');
 }
+// ---- ชุด 0.3: หน้าโค้ด การเคลื่อนไหว เปิดจาก File Explorer
+async function run3() {
+  const src = (await (await fetch('/tests/fixtures/complex.svg')).text()).replace(/\r\n/g, '\n'), until = async f => { for (let i = 0; i < 200 && !f(); i++) await sleep(20); return f(); }, V = app.code, DLG = () => document.querySelector('.dialog');
+  const press = re => [...DLG().querySelectorAll('.btn')].find(b => re.test(b.textContent)).click();
+  // ตัวอักษรเดิมทั้งไฟล์
+  await open(src); eq(app.doc.serialize(), src, 'เปิดแล้วไม่แก้ ได้ข้อความเดิมทุกตัวอักษร'); eq(app.doc.saveText(), src, 'บันทึกได้ข้อความเดิม');
+  const messy = `<?xml version='1.0'?>\r\n<svg xmlns='http://www.w3.org/2000/svg'\r\n     width="100"\r\n     viewBox = "0 0 100 100" >\r\n  <!-- ก -->\r\n  <rect id="r"\r\n        x="10" y='20'\r\n        width="30" height="30"   fill="red"  />\r\n  <g ></g >\r\n  <text id="t" x="5" y="90">a &amp; b&#160;c</text>\r\n</svg>\r\n\r\n`;
+  await open(messy); eq(app.doc.serialize(), messy, 'ช่องว่าง เครื่องหมายคำพูด และขึ้นบรรทัดเดิมอยู่ครบ'); app.select([$('r')]); E.transformBy(app.doc, $('r'), G.translate(5, 0)); app.doc.commit();
+  eq(app.doc.serialize(), messy.replace('x="10"', 'x="15"'), 'ย้ายชิ้นแล้วไฟล์ต่างแค่ตัวเลขเดียว'); app.run('undo'); eq(app.doc.serialize(), messy, 'ย้อนแล้วเหมือนเดิมทุกตัว');
+  $('t').setAttribute('data-a', 'x"<&\n'); const nx = app.doc.create('circle', {r: 4}); app.doc.root.appendChild(nx); app.doc.commit(); const back = new DOMParser().parseFromString(app.doc.serialize(), 'image/svg+xml').documentElement; ok(back.isEqualNode(app.doc.root), 'ของใหม่และอักขระพิเศษเขียนถูก', app.doc.serialize()); ok(!/xmlns=.*xmlns=/s.test(app.doc.serialize().replace(/^[\s\S]*?>/, '')), 'ไม่เติม xmlns ซ้ำ');
+  // เปิดหน้าโค้ด
+  await open(src); app.run('code'); await until(() => V.on && V.cm); await sleep(80); const cm = V.cm; eq(cm.getValue(), src.replace(/\r\n/g, '\n'), 'หน้าโค้ดแสดงไฟล์จริง'); ok(!V.host.hidden && V.host.offsetWidth > 250, 'หน้าโค้ดอยู่ข้างรูป');
+  const type = async (a, b) => { const i = cm.getValue().indexOf(a); cm.replaceRange(b, cm.posFromIndex(i), cm.posFromIndex(i + a.length), '+input'); await sleep(30); }, s0 = app.doc.serialize(), n0 = app.doc.undoStack.length, tri = $('tri');
+  await type('id="tri"', 'id="tri" opacity="0.5"'); await until(() => !V.timer); eq($('tri').getAttribute('opacity'), '0.5', 'แก้โค้ดแล้วรูปเปลี่ยน'); ok($('tri') === tri, 'ชิ้นเดิมยังเป็นชิ้นเดิม'); eq(app.doc.undoStack.length, n0 + 1, 'เป็นหนึ่งขั้นในประวัติ'); eq(app.doc.serialize(), cm.getValue(), 'ไฟล์ที่จะบันทึกตรงกับที่พิมพ์'); eq(app.doc.dirty, true, 'รู้ว่ายังไม่ได้บันทึก');
+  eq(getComputedStyle(app.doc.v(tri)).opacity, '0.5', 'ภาพบนจอเปลี่ยนตาม'); app.run('undo'); eq(cm.getValue(), s0, 'ย้อนจากรูป โค้ดกลับด้วย'); app.run('redo'); ok(cm.getValue().includes('opacity="0.5"'), 'ทำซ้ำ โค้ดตาม'); app.run('undo');
+  await type('<text', '<!-- ใหม่ -->\n  <circle   id="neo"  cx="30" cy="30" r="9" onclick="window.top.HACKED=9"/>\n  <script>window.top.HACKED=10<\/script><image href="http://127.0.0.1:1/code.png"/>\n  <text'); await until(() => !V.timer); await sleep(100); ok($('neo') && box('neo'), 'เพิ่มชิ้นจากโค้ดได้'); eq(app.doc.serialize(), cm.getValue(), 'รูปแบบที่พิมพ์คงอยู่ทุกตัว');
+  ok(window.HACKED === undefined && !app.doc.view.outerHTML.includes('HACKED') && !app.doc.view.outerHTML.includes('code.png'), 'โค้ดที่วางถูกกรองเหมือนไฟล์ที่เปิด');
+  app.select([$('neo')]); E.transformBy(app.doc, $('neo'), G.translate(10, 0)); app.doc.commit(); ok(cm.getValue().includes('<circle   id="neo"  cx="40" cy="30"'), 'ลากในรูป โค้ดเปลี่ยนแค่ค่านั้น'); ok(cm.getRange(cm.posFromIndex(V.spans.get($('neo'))[0]), cm.posFromIndex(V.spans.get($('neo'))[1])).startsWith('<circle   id="neo"'), 'รู้ตำแหน่งของชิ้นในโค้ด');
+  ok(V.sel && V.sel.find(), 'ชิ้นที่เลือกถูกเน้นในโค้ด'); app.select([]); cm.focus(); cm.setCursor(cm.posFromIndex(cm.getValue().indexOf('id="wave"'))); await sleep(260); if (cm.hasFocus()) eq(app.sel[0] && app.sel[0].getAttribute('id'), 'wave', 'วางเคอร์เซอร์ในโค้ด ชิ้นนั้นถูกเลือก');
+  // โค้ดเสีย
+  const good = app.doc.serialize(), n1 = app.doc.undoStack.length; await type('</svg>', '</sv'); await until(() => V.bad); ok(V.bad && /บรรทัด|โค้ดยัง/.test(V.info.innerText) && !V.info.hidden, 'บอกว่าโค้ดยังไม่ถูกต้อง', V.info.innerText); eq([app.doc.serialize(), app.doc.undoStack.length], [good, n1], 'รูปเดิมไม่หาย'); eq(document.getElementById('panel').inert, true, 'พักการแก้ในแผง');
+  const wv = box('wave'), nn = $('neo'); app.run('delete'); click(S(40, 30)); ok(app.doc.root.contains(nn) && box('wave').x === wv.x, 'แก้ในรูปไม่ได้จนกว่าโค้ดจะถูก'); ok(cm.getValue().endsWith('</sv') || cm.getValue().includes('</sv'), 'ที่พิมพ์ค้างไม่หาย');
+  mock.saved = {}; app.run('save'); await until(DLG); ok(/ยังใช้ไม่ได้/.test(DLG().innerText), 'บันทึกตอนโค้ดเสีย ถามก่อน'); press(/กลับไปแก้โค้ด/); await sleep(60); eq(Object.keys(mock.saved).length, 0, 'ไม่เขียนโค้ดเสียลงไฟล์'); ok(app.code.bad, 'ยังอยู่ที่โค้ดเดิม');
+  await type('</sv', '</svg>'); await until(() => !V.bad); eq([V.bad, document.getElementById('panel').inert, V.info.hidden], [false, false, true], 'แก้ถูกแล้วกลับมาใช้ได้');
+  await type('</svg>', '<b'); await until(() => V.bad); [...V.info.querySelectorAll('.btn')].pop().click(); await sleep(50); eq([cm.getValue(), V.bad], [good, false], 'กลับไปแบบล่าสุดได้');
+  for (const [bad, why] of [['<!DOCTYPE svg [<!ENTITY a "x"><!ENTITY b "&a;&a;">]><svg xmlns="http://www.w3.org/2000/svg">&b;</svg>', 'ไม่ปลอดภัย'], ['<html/>', '<svg>'], ['', 'ถูกต้อง']]) { cm.setValue(bad); await until(() => V.bad); V.apply(); ok(V.info.innerText.includes(why), 'โค้ดที่ใช้ไม่ได้: ' + why, V.info.innerText); V.discard(); }
+  cm.setValue('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">\n  <rect id="only" width="5" height="5"/>\n</svg>'); await until(() => !V.timer); await sleep(50); eq([app.doc.size.w, !!$('only'), $('tri')], [50, true, null], 'วางไฟล์ใหม่ทั้งไฟล์ได้'); app.run('undo'); eq(app.doc.serialize(), good, 'และย้อนกลับได้ทั้งหมด');
+  // พิมพ์แล้วกดบันทึกทันที
+  await type('id="neo"', 'id="neo2"'); await app.save(); ok(Object.values(mock.saved)[0].includes('id="neo2"'), 'บันทึกทันทีได้ของที่เพิ่งพิมพ์');
+  // ข้อมูลยาว
+  const blob = 'data:image/png;base64,' + 'iVBORw0KGgo'.repeat(60000), big = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><image id="im" href="${blob}" width="5" height="5"/>${'<path d="M0 0L5 5"/>\n'.repeat(4000)}</svg>`; let T0 = performance.now(); await open(big); await sleep(30); const tOpen = performance.now() - T0; ok(cm.getAllMarks().some(m => m.collapsed) && document.querySelector('.code-chip'), 'รูปที่ฝังถูกย่อเป็นป้าย'); T0 = performance.now(); $('im').setAttribute('x', '1'); app.doc.commit(); out.push([true, `เวลา: ไฟล์ ${Math.round(big.length / 1024)} KB เปิดพร้อมหน้าโค้ด ${Math.round(tOpen)} ms แก้หนึ่งครั้ง ${Math.round(performance.now() - T0)} ms`, '']);
+  eq(cm.getValue(), app.doc.serialize(), 'ข้อมูลที่ย่อไว้ยังครบ'); app.doc.markSaved(); await app.toggleCode(); eq([V.on, V.host.hidden], [false, true], 'ปิดหน้าโค้ดได้');
+
+  // การเคลื่อนไหว
+  const M = await import('/js/motion.js'), base = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect id="a" x="20" y="40" width="40" height="20" fill="#0f766e" stroke="#000" transform="rotate(90 40 50)"/>
+  <circle id="b" cx="120" cy="60" r="20" fill="none" stroke="#e11d48" stroke-width="4"/>
+  <g id="c" opacity="0.8"><text id="d" x="20" y="150">คำ</text></g>
+  <rect id="old" width="5" height="5"><animate attributeName="x" from="0" to="50" dur="1s" onbegin="window.top.HACKED=11"/></rect>
+</svg>\n`;
+  await open(base); app.tools.set('select'); app.select([$('a')]); await sleep(30); const chip = k => document.querySelector(`#panel [data-motion=${k}]`); eq(document.querySelectorAll('#panel [data-motion]').length, 5, 'มีการเคลื่อนไหวห้าแบบ');
+  for (const k of ['spin', 'move', 'bounce', 'fade', 'draw']) { chip(k).click(); await sleep(30); ok(chip(k).classList.contains('on') && app.stage.player, 'ใส่แล้วเล่นทันที: ' + k); }
+  const A = $('a'), kinds = [...A.children].map(c => c.getAttribute('data-laisen')); ok(kinds.indexOf('spin') > kinds.indexOf('move') && kinds.indexOf('spin') > kinds.indexOf('bounce'), 'หมุนอยู่หลังเลื่อน', kinds); eq(A.getAttribute('transform'), 'rotate(90 40 50)', 'transform เดิมไม่ถูกแตะ'); ok(!/null|undefined|NaN|\[object/.test(document.getElementById('panel').innerText + app.doc.serialize()), 'ไม่มีข้อความหลุด');
+  const show = () => app.stage.show, pv = id => show().querySelector('#' + id), at = async (el, s) => { const r = show(); r.pauseAnimations(); r.setCurrentTime(s); await sleep(40); return el.getCTM(); };
+  // เวลา 0 และจบรอบต้องอยู่ที่เดิม กลางรอบต้องขยับ
+  const still = app.doc.v(A).getCTM(); let q = await at(pv('a'), 0); close(q.e, still.e, 'เริ่มที่ตำแหน่งเดิม', 0.05); close(q.b, still.b, 'เริ่มที่มุมเดิม', 0.001); q = await at(pv('a'), 0.5); ok(Math.abs(q.b - still.b) > 0.3 && Math.abs(q.e - still.e) > 1, 'หมุนและเลื่อนจริงในเบราว์เซอร์', JSON.stringify([q.a, q.b, q.e, still.e]));
+  ok(!show().querySelector('[onbegin]') && !pv('old').children.length && window.HACKED === undefined, 'การเคลื่อนไหวจากที่อื่นไม่ถูกเล่น'); eq(app.stage.player.getAttribute('sandbox'), 'allow-same-origin', 'กรอบที่เล่นห้ามสคริปต์');
+  // หยุด
+  const playBtn = document.querySelector('.playbtn'); ok(/หยุด/.test(playBtn.textContent) && !playBtn.hidden, 'ปุ่มเป็นหยุด'); playBtn.click(); ok(!app.stage.player && /เล่น/.test(playBtn.textContent), 'หยุดได้'); playBtn.click(); ok(app.stage.player, 'เล่นได้'); click(S(190, 190)); ok(!app.stage.player, 'คลิกในรูปแล้วหยุดเพื่อแก้');
+  // ทีละแบบ: หมุนรอบกลางชิ้น เด้งขึ้นบนหน้าแม้ชิ้นเอียง
+  app.select([A]); for (const k of ['move', 'spin', 'fade', 'draw']) { chip(k).click(); await sleep(20); } app.play(); q = await at(pv('a'), 0.5); close(q.e, still.e, 'เด้งไม่เลื่อนข้าง', 0.2); ok(q.f < still.f - 1, 'เด้งขึ้นบน แม้ชิ้นหมุนอยู่ 90 องศา', q.f + ' ' + still.f);
+  chip('bounce').click(); await sleep(20); eq(app.doc.serialize(), base, 'เอาออกแล้วไฟล์เหมือนเดิมทุกตัวอักษร');
+  // ตามชิ้นเมื่อย้าย
+  chip('spin').click(); app.stopPlay(); const mid = () => { const [, x, y] = A.querySelector('[data-laisen=spin]').getAttribute('values').split(';')[0].split(' ').map(Number); return [x, y]; }, was = mid(); eq(was, [40, 50], 'จุดหมุนอยู่กลางชิ้น'); A.setAttribute('width', '80'); app.doc.commit(); eq(mid(), [60, 50], 'เปลี่ยนขนาดแล้วจุดหมุนตาม'); app.run('undo'); eq(mid(), [40, 50], 'ย้อนแล้วจุดหมุนกลับ');
+  A.querySelector('[data-laisen=spin]').setAttribute('values', '0 1 2;360 1 2'); app.doc.commit(); A.setAttribute('width', '90'); app.doc.commit(); eq(mid(), [1, 2], 'จุดหมุนที่ผู้ใช้แก้เองไม่ถูกเขียนทับ');
+  // วาดเส้น จาง ข้อความ และกลุ่ม
+  app.select([$('b')]); chip('draw').click(); await sleep(30); eq($('b').getAttribute('pathLength'), '100', 'วาดเส้นไม่ขึ้นกับความยาว'); app.stopPlay(); chip('draw').click(); await sleep(20); eq($('b').hasAttribute('pathLength'), false, 'เอาออกแล้ว pathLength ไม่ค้าง'); app.stopPlay();
+  app.scope = app.doc.root; app.select([$('c')]); chip('fade').click(); await sleep(30); ok($('c').querySelector('[data-laisen=fade]').getAttribute('values').startsWith('0.8;'), 'จางจากความทึบเดิม'); app.play(); await at(pv('c'), 1); close(+getComputedStyle(pv('c')).opacity, 0, 'กลางรอบจางหมด', 0.05); app.stopPlay(); app.run('ungroup'); ok($('c'), 'กลุ่มที่ขยับได้ไม่ถูกแยกเงียบ ๆ');
+  app.scope = $('c'); app.select([$('d')]); chip('move').click(); await sleep(30); ok(E.readText($('d')).simple, 'ข้อความที่ขยับยังแก้คำได้'); E.writeText(app.doc, $('d'), 'ใหม่'); app.doc.commit(); ok($('d').textContent.trim() === 'ใหม่' && $('d').querySelector('[data-laisen=move]'), 'แก้คำแล้วการเคลื่อนไหวยังอยู่'); chip('draw').click(); ok(/เส้นขอบก่อน/.test(document.getElementById('toast').textContent), 'ชิ้นไม่มีเส้นขอบ บอกเหตุผล');
+  const sel1 = document.querySelector('#panel [data-k=mmoven]'); sel1.value = '3'; sel1.dispatchEvent(new Event('change')); await sleep(30); eq($('d').querySelector('[data-laisen=move]').getAttribute('repeatCount'), '3', 'ตั้งจำนวนรอบได้'); app.stopPlay();
+  ok(app.doc.serialize().includes('onbegin="window.top.HACKED=11"') && app.doc.serialize().includes('to="50" dur="1s"'), 'การเคลื่อนไหวเดิมในไฟล์ยังอยู่'); ok(!X.render || (await X.render(app.doc, {w: 50, h: 50})).canvas, 'ส่งออกภาพนิ่งได้'); app.run('export'); await until(DLG); ok(/ภาพนิ่ง/.test(DLG().innerText), 'หน้าส่งออกบอกว่าเป็นภาพนิ่ง'); press(/ยกเลิก/); await sleep(30);
+
+  // เปิดจาก File Explorer
+  const F = await import('/js/assoc.js'); F.assocDialog(app); await until(DLG); ok(/เปิดด้วย/.test(DLG().innerText) && !/เอา Laisen ออก/.test(DLG().innerText), 'ยังไม่เพิ่มจนกว่าจะกด'); eq(mock.assoc.added, false, 'ไม่ตั้งค่าเอง'); press(/เพิ่ม Laisen/); await until(() => /เลือกเองหนึ่งครั้ง/.test(DLG().innerText)); ok(DLG().querySelectorAll('.steps li').length === 3, 'บอกขั้นที่ Windows ให้เลือกเอง'); press(/เปิดการตั้งค่า Windows/); await sleep(20); eq(mock.settingsOpened, true, 'เปิดการตั้งค่าให้'); press(/เอา Laisen ออก/); await sleep(40); eq(mock.assoc.added, false, 'เอาออกได้'); press(/^ปิด$/); await sleep(20);
+  Object.assign(mock.assoc, {added: true, here: false, missing: true}); F.assocCheck(app); await until(DLG); ok(/ย้าย/.test(DLG().innerText) && !mock.assoc.here, 'โปรแกรมถูกย้าย ถามก่อนแก้'); press(/อัปเดต/); await sleep(40); eq(mock.assoc.here, true, 'อัปเดตเมื่อกด');
+}
 const C2 = el => { const b = E.rootBox(app.doc, el); return S(b.x + b.width / 2, b.y + b.height / 2); };
 try { await run(); } catch (e) { ok(false, 'ชุดทดสอบล้ม', e.stack || e); }
 try { await run2(); } catch (e) { ok(false, 'ชุดทดสอบ 0.2 ล้ม', e.stack || e); }
+try { await run3(); } catch (e) { ok(false, 'ชุดทดสอบ 0.3 ล้ม', e.stack || e); }
 for (const e of window.errors || []) ok(false, 'ข้อผิดพลาดในหน้า', e);
 await fetch('/result', {method: 'POST', body: JSON.stringify({out, png: window.thaiPNG || ''})});

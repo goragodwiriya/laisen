@@ -6,6 +6,7 @@
 | Kanit font | SIL OFL 1.1 | ui/fonts/OFL-Kanit.txt |
 | Lucide icons 1.96.0 | ISC (some icons MIT, from Feather) | ui/vendor/lucide-LICENSE.txt |
 | Paper.js 0.12.18 | MIT | ui/vendor/paper-LICENSE.txt |
+| CodeMirror 5.65.21 | MIT | ui/vendor/codemirror/LICENSE.txt |
 | Wails 2.17.4 | MIT | below |
 | gen2brain/webp 0.6.4 | MIT | below |
 | go-text/typesetting 0.3.5 | BSD 3-clause (or Unlicense) | below |

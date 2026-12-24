@@ -6,6 +6,7 @@ import {pickColor} from './picker.js';
 import {parseColor} from './color.js';
 import {getProp, setProp, leaves, documentColors, replaceColor, paintId, isGradient, gradientStops, writeStops, ownGradient, newGradient,
   isContainer, graphicChildren, SHAPES} from './doc.js';
+import {KINDS, targets, current, setMotion, clearMotion, hasMotion, hasOther} from './motion.js';
 import {t} from './i18n.js';
 
 const same = a => a.every(v => v === a[0]) ? a[0] : null;
@@ -65,6 +66,7 @@ export class Panel {
         h('button', {type: 'button', class: 'btn full', onclick: () => app.run('outlineall')}, icon('type-outline', 18), t('แปลงข้อความเป็นเส้น ({n})', {n: app.texts().length}))) : null,
       cs.length ? h('section', {}, h('h3', {}, t('สีในรูป')), h('p', {class: 'muted'}, t('กดที่สีเพื่อเปลี่ยนทุกที่ที่ใช้สีนั้น')),
         h('div', {class: 'swatches wide'}, cs.slice(0, 40).map(c => this.docColor(c)))) : null,
+      hasMotion(doc) || hasOther(doc) ? h('section', {}, h('h3', {}, t('การเคลื่อนไหว')), hasOther(doc) ? h('p', {class: 'muted'}, t('ไฟล์นี้มีการเคลื่อนไหวจากโปรแกรมอื่น ที่นี่ไม่เล่นให้ดู แต่ยังอยู่ครบเมื่อบันทึก')) : null, this.stills()) : null,
       this.unsafe(),
       h('section', {class: 'help'}, h('h3', {}, t('วิธีใช้')), [t('คลิกเลือก ลากเพื่อย้าย ลากมุมเพื่อย่อขยาย'), t('ดับเบิลคลิก: เข้ากลุ่ม แก้จุด หรือแก้ข้อความ'),
         t('Ctrl+คลิก: เลือกชิ้นข้างในกลุ่มทันที'), t('ล้อเมาส์: ซูม · ปุ่มกลางหรือ Space+ลาก: เลื่อน'), t('Alt ระหว่างลาก: ไม่จับเส้น')].map(x => h('p', {class: 'muted'}, x)))];
@@ -99,6 +101,7 @@ export class Panel {
       shapes.length ? this.paint('fill', t('สีพื้น'), shapes) : null,
       shapes.length ? this.paint('stroke', t('เส้นขอบ'), shapes) : null,
       this.effects(sel, one),
+      edit ? null : this.motion(sel),
       sel.length > 1 || (one && !edit) ? this.arrange(sel) : null];
   }
   geometry(sel, one) {
@@ -205,6 +208,28 @@ export class Panel {
     return h('section', {}, h('label', {class: 'range'}, h('span', {}, t('ความทึบ')), h('input', {type: 'range', min: 0, max: 100, value: Math.round(v * 100), 'data-k': 'op',
       oninput: e => { out.textContent = e.target.value + '%'; this.doc.rollback(); sel.forEach(x => setProp(this.doc, x, 'opacity', e.target.value === '100' ? null : G.fmt(e.target.value / 100, 2))); this.doc.flush(); },
       onchange: () => this.doc.commit()}), out));
+  }
+  stills() { return h('p', {class: 'muted'}, t('ขยับเมื่อเปิดไฟล์ SVG ในเบราว์เซอร์ ส่วน PNG และ WebP ที่ส่งออกเป็นภาพนิ่ง')); }
+  motion(sel) {
+    const {doc, app} = this, rows = [];
+    const put = (kind, p, done = true) => { this.edit(() => { for (const e of targets(doc, sel, kind)) { setMotion(doc, e, kind, p); doc.flush(); } }, done); if (done) app.play(); };
+    const toggle = (kind, on) => {
+      if (on) { const was = app.stage.player; this.edit(() => leaves(sel).concat(sel).forEach(e => clearMotion(e, kind))); if (was && hasMotion(doc)) app.play(); return; }
+      if (!targets(doc, sel, kind).length) { toast(kind === 'draw' ? t('วาดเส้นใช้ได้กับชิ้นที่มีเส้นขอบ ใส่เส้นขอบก่อน') : t('ชิ้นนี้ใส่การเคลื่อนไหวไม่ได้')); return; }
+      put(kind, {});
+    };
+    const have = KINDS.map(([k, ic, label]) => [k, ic, label, current(doc, sel, k)]);
+    for (const [k, , label, p] of have) if (p) {
+      const pair = (key, opts) => select('', String(p[key]), opts, v => put(k, {[key]: key === 'rev' ? v === 'true' : v}), 'm' + k + key), counts = [[0, t('ไม่หยุด')], ...[1, 2, 3, 5, 10].map(n => [n, String(n)])];
+      if (!counts.some(c => c[0] === p.count)) counts.push([p.count, String(p.count)]);
+      rows.push(h('div', {class: 'card motion'}, h('h4', {}, t(label)),
+        k === 'spin' ? pair('rev', [['false', t('ตามเข็ม')], ['true', t('ทวนเข็ม')]]) : k === 'fade' ? pair('mode', [['blink', t('จางแล้วกลับมา')], ['in', t('ค่อย ๆ ปรากฏ')]]) : null,
+        k === 'move' ? h('div', {class: 'grid2'}, pair('mode', [['back', t('ไปแล้วกลับ')], ['in', t('เลื่อนเข้ามา')]]), pair('dir', [['right', t('ไปทางขวา')], ['left', t('ไปทางซ้าย')], ['up', t('ขึ้น')], ['down', t('ลง')]])) : null,
+        h('div', {class: 'grid2'}, numField(t('รอบละ (วินาที)'), p.dur, (v, d) => put(k, {dur: v}, d), {min: 0.1, max: 600, step: 0.5, key: 'm' + k + 'dur'}), select(t('จำนวนรอบ'), String(p.count), counts.map(([v, x]) => [String(v), x]), v => put(k, {count: +v}), 'm' + k + 'n'),
+          p.dist !== undefined ? numField(k === 'bounce' ? t('ความสูง') : t('ระยะ'), p.dist, (v, d) => put(k, {dist: v}, d), {min: 0.01, key: 'm' + k + 'dist'}) : null)));
+    }
+    return h('section', {}, h('h3', {}, t('การเคลื่อนไหว')), h('div', {class: 'chips'}, have.map(([k, ic, label, p]) => h('button', {type: 'button', class: 'chip' + (p ? ' on' : ''), 'aria-pressed': String(!!p), 'data-motion': k, onclick: () => toggle(k, !!p)}, icon(ic, 15), t(label)))), rows,
+      rows.length ? this.stills() : null);
   }
   arrange(sel) {
     const {doc, app} = this, many = sel.length > 1, al = (n, label, how) => iconBtn(n, label, () => this.edit(() => E.align(doc, sel, how)));

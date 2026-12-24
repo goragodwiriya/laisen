@@ -18,6 +18,7 @@ export class Stage {
     new ResizeObserver(() => { if (this.doc) { if (this.fitted) this.fit(); else this.place(); } }).observe(host);
   }
   load(doc) {
+    this.stop();
     this.doc = doc; this.locked = new WeakSet();
     const d = this.frame.contentDocument;
     d.documentElement.replaceChildren(d.createElement('head'), d.createElement('body'));
@@ -34,13 +35,20 @@ export class Stage {
   get h() { return this.host.clientHeight; }
   place() {
     const {doc, z} = this; if (!doc || !doc.view) return;
-    const {w, h, hasViewBox} = doc.size, v = doc.view, set = (k, val) => v.style.setProperty(k, val, 'important');
-    if (!hasViewBox) v.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    for (const [k, val] of Object.entries({position: 'absolute', left: this.x + 'px', top: this.y + 'px', width: w * z + 'px', height: h * z + 'px',
-      'min-width': '0', 'max-width': 'none', 'min-height': '0', 'max-height': 'none', margin: '0', padding: '0', border: '0', display: 'block', overflow: 'visible', transform: 'none', 'box-sizing': 'content-box'})) set(k, val);
+    const {w, h, hasViewBox} = doc.size;
+    for (const v of [doc.view, this.show]) if (v) { if (!hasViewBox) v.setAttribute('viewBox', `0 0 ${w} ${h}`); for (const [k, val] of Object.entries({position: 'absolute', left: this.x + 'px', top: this.y + 'px', width: w * z + 'px', height: h * z + 'px',
+      'min-width': '0', 'max-width': 'none', 'min-height': '0', 'max-height': 'none', margin: '0', padding: '0', border: '0', display: 'block', overflow: 'visible', transform: 'none', 'box-sizing': 'content-box'})) v.style.setProperty(k, val, 'important'); }
     Object.assign(this.page.style, {left: this.x + 'px', top: this.y + 'px', width: w * z + 'px', height: h * z + 'px'});
     this.onview();
   }
+  /** เล่นการเคลื่อนไหวในกรอบแยกที่ห้ามสคริปต์เหมือนกัน รูปที่แก้อยู่ไม่ถูกแตะ */
+  play(motion) {
+    this.stop(); const f = this.player = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-same-origin'); f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); this.frame.after(f);
+    const d = f.contentDocument; d.documentElement.replaceChildren(d.createElement('head'), d.createElement('body'));
+    const st = d.createElement('style'); st.textContent = 'html,body{margin:0;height:100%;overflow:hidden;background:transparent}*{animation:none!important;transition:none!important}'; d.head.appendChild(st);
+    this.doc.flush(); this.show = this.doc.buildPlain(this.doc.root, d, null, false, motion); this.show.setAttribute('data-ls-root', ''); this.host.classList.add('playing'); this.place(); d.body.appendChild(this.show);
+  }
+  stop() { if (!this.player) return false; this.player.remove(); this.player = this.show = null; this.host.classList.remove('playing'); return true; }
   fit(box = null) {
     if (!this.doc) return;
     const pw = this.doc.size.w, ph = this.doc.size.h, m = 48;
