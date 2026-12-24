@@ -1,11 +1,24 @@
 #!/usr/bin/env python3
 """ทดสอบหน้าจอ: run_ui.py webkit|chromium|edge  (webkit ใช้ python3-gi + WebKit2 4.1, chromium ใช้ PySide6 QtWebEngine)"""
-import base64, functools, http.server, json, os, sys, threading
+import base64, http.server, json, os, subprocess, sys, tempfile, threading, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.stdout.reconfigure(encoding='utf-8')
 engine, done, box = sys.argv[1], threading.Event(), {}
+
+
+def helper():
+    """Outline ของจริงจากฝั่ง Go ผ่านตัวทดสอบ TestServeHelper"""
+    exe = str(Path(tempfile.mkdtemp()) / 'helper.exe')
+    subprocess.run(['go', 'test', '-c', '-tags', 'webkit2_41,nodynamic', '-o', exe, '.'], cwd=ROOT, check=True)
+    p = subprocess.Popen([exe, '-test.run', 'TestServeHelper', '-test.v', '-test.timeout', '120s'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**os.environ, 'LAISEN_HELPER': '1'}, cwd=ROOT)
+    for l in p.stdout:
+        if b'PORT' in l: return p, int(l.split()[-1])
+    raise SystemExit('ตัวช่วยไม่ทำงาน')
+
+
+proc, port = helper()
 
 
 class H(http.server.SimpleHTTPRequestHandler):
@@ -20,7 +33,11 @@ class H(http.server.SimpleHTTPRequestHandler):
             b = t.encode(); self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
         else: super().do_GET()
     def do_POST(self):
-        box['r'] = json.loads(self.rfile.read(int(self.headers['Content-Length']))); self.send_response(204); self.end_headers(); done.set()
+        body = self.rfile.read(int(self.headers['Content-Length']))
+        if self.path == '/outline':
+            r = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f'http://127.0.0.1:{port}/', body).read()
+            self.send_response(200); self.send_header('Content-Length', str(len(r))); self.end_headers(); self.wfile.write(r); return
+        box['r'] = json.loads(body); self.send_response(204); self.end_headers(); done.set()
 
 
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
@@ -34,7 +51,6 @@ if engine == 'webkit':
     w.add(v); w.show_all(); v.load_uri(url)
     GLib.timeout_add(100, lambda: (Gtk.main_quit() if done.is_set() else True)); GLib.timeout_add_seconds(55, Gtk.main_quit); Gtk.main()
 elif engine == 'edge':
-    import subprocess, tempfile
     exe = next(p for p in (Path(os.environ[k]) / 'Microsoft/Edge/Application/msedge.exe' for k in ('ProgramFiles(x86)', 'ProgramFiles')) if p.exists())
     p = subprocess.Popen([str(exe), '--headless=new', '--no-first-run', '--window-size=1320,840', f'--user-data-dir={tempfile.mkdtemp()}', url])
     done.wait(60); p.terminate()
@@ -45,12 +61,12 @@ else:
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv[:1]); v = QWebEngineView(); v.resize(1320, 840); v.show(); v.load(QUrl(url))
     t = QTimer(); t.timeout.connect(lambda: done.is_set() and app.quit()); t.start(100); QTimer.singleShot(55000, app.quit); app.exec()
-r = box.get('r')
+r = box.get('r'); proc.kill()
 if not r: print(engine, 'ไม่ได้ผลภายในเวลา'); os._exit(2)
 if r['png'] and len(sys.argv) > 2: Path(sys.argv[2]).write_bytes(base64.b64decode(r['png'].split(',')[1]))
 bad = [x for x in r['out'] if not x[0]]
 for x in bad: print('ไม่ผ่าน:', x[1], '|', x[2])
 for x in r['out']:
-    if x[1].startswith('เวลา'): print(x[1])
+    if x[1].startswith(('เวลา', 'ข้อมูล')): print(x[1])
 print(f"{engine}: ผ่าน {len(r['out']) - len(bad)} จาก {len(r['out'])}")
 sys.stdout.flush(); os._exit(1 if bad else 0)

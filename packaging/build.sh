@@ -23,7 +23,7 @@ Maintainer: goragodwiriya <goragodwiriya@users.noreply.github.com>
 Section: graphics
 Priority: optional
 Installed-Size: $(du -sk "$T/usr" | cut -f1)
-Depends: libc6 (>= 2.34), libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0, fontconfig
+Depends: libc6 (>= 2.34), libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0, fontconfig, xdg-utils
 Description: Easy SVG editor
  Edit SVG files without damaging the parts it does not know,
  and export PNG or WebP. Thai and English interface.

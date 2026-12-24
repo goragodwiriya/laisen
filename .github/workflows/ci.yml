@@ -36,6 +36,9 @@ jobs:
       - name: Open the built app and take a picture
         shell: pwsh
         run: ./tests/windows_smoke.ps1
+      - name: Open an SVG through the Windows shell ("Open with")
+        shell: pwsh
+        run: ./tests/windows_assoc.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: windows, path: "dist/*"}
