@@ -12,14 +12,26 @@ The name is Thai (ลายเส้น) for line art. It shares its look with [
 - **Combine shapes**: union, subtract, intersect.
 - **Color**: solid colors and gradients. "Colors in this file" changes one color everywhere at once.
 - **Export**: PNG and WebP (lossless or lossy), whole page, drawing only or selection, any size, transparent or colored background.
+- **Picture to SVG**: turn a logo, icon or line drawing (PNG, JPEG, WebP, GIF) into editable shapes. It runs on your machine. Photos work too, but break into many small pieces that are hard to edit; the app says so and shows the count first.
+- **Text to outlines**: one text or all of them, so Thai looks the same on machines without the font. The words can no longer be edited after that (undo works; the original words stay in `aria-label`).
+- **Ask AI** (off until you turn it on): type what to change and compare before and after. Nothing changes until you accept.
 - **Layers**, light and dark theme, Thai and English.
 
 ## Your file stays yours
 
 - Parts Laisen does not know (Inkscape data, metadata, comments, animations, scripts) are kept when you save.
 - Moving a rectangle changes its `x` and `y`. Path commands keep their form. No clutter is added.
-- Opened files are treated as untrusted: scripts never run and nothing is loaded from the network.
+- Opened files are treated as untrusted: scripts never run and nothing they link to is loaded.
 - A save replaces the file in one step, and warns if another program changed it meanwhile.
+
+## AI and your privacy
+
+Laisen does not use the network unless you use the AI feature. It works through [OpenRouter](https://openrouter.ai) with your own key and credit, and you pick the model.
+
+- When you press Send, the drawing (or only the selection), its text and your instruction leave your machine, for OpenRouter and the provider of the model. With models that accept images, a picture of it goes too, so photos placed in the drawing can be seen in that picture. Scripts, comments and other programs' data are left out.
+- "Only use providers that do not collect data for training" is on by default.
+- The key is kept in your user settings folder: encrypted for your account on Windows, in a file only you can read on Linux. It is never written to an SVG file. "Turn AI off and delete the key" removes it.
+- An answer is handled like an untrusted file: only known shapes and colors are used; scripts and links are dropped. One undo takes it all back.
 
 ## Install
 
@@ -30,7 +42,7 @@ Get the files from [Releases](https://github.com/goragodwiriya/laisen/releases).
 
 ## Limits
 
-- Text cannot be turned into outlines yet. If a font is missing on the machine, Laisen says so and shows another one.
+- Text on a path, vertical text and right-to-left text cannot be turned into outlines. Underlines are not converted. If a font is missing on the machine, Laisen says so and shows another one; outlines then use that one too.
 - Animations are kept in the file but not played. Images linked from outside the file are not shown or exported.
 - Exported images: up to 16,000 px per side and 80 megapixels.
 

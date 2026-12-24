@@ -168,7 +168,79 @@ async function run() {
   let t1 = performance.now(); app.load(big + '</g></svg>', null); const tl = performance.now() - t1; app.select([app.scope.children[100]]); t1 = performance.now(); const q = C2(app.sel[0]); drag(q, {x: q.x + 50, y: q.y + 50}); const td = performance.now() - t1;
   ok(tl < 3000 && td < 1500, `3000 ชิ้น: เปิด ${tl | 0} ms ลาก ${td | 0} ms`); out.push([true, `เวลา: เปิด ${tl | 0} ms ลาก ${td | 0} ms`, '']);
 }
+// WebKitGTK ปรับขอบอักษรตามพิกเซล และ Chromium ทำตัวหนาซ้ำบนฟอนต์สำรองที่หนาอยู่แล้ว ค่าที่ยอมจึงไม่ใช่ศูนย์
+// ---- ความสามารถชุด 0.2: แปลงข้อความ แปลงรูป AI
+const paint = async (o = {}) => { const s = app.doc.size, r = await X.render(app.doc, {w: Math.round(s.w * 2), h: Math.round(s.h * 2), background: '#ffffff', ...o}); return r.canvas; };
+/** สัดส่วนหมึกที่ต่างกัน (ยอมให้ขอบเหลื่อมสองพิกเซลที่ขยาย 2 เท่า) */
+const differ = (a, b) => {
+  const w = a.width, hh = a.height, A = a.getContext('2d').getImageData(0, 0, w, hh).data, B = b.getContext('2d').getImageData(0, 0, w, hh).data; let ink = 0, bad = 0;
+  const lost = (P, Q) => { for (let y = 2; y < hh - 2; y++) for (let x = 2; x < w - 2; x++) { const i = (y * w + x) * 4; if (Math.min(P[i], P[i + 1], P[i + 2]) > 128) continue; ink++; let hit = false;
+    for (let dy = -2; dy <= 2 && !hit; dy++) for (let dx = -2; dx <= 2; dx++) { const j = i + (dy * w + dx) * 4; if (Math.max(Math.abs(P[i] - Q[j]), Math.abs(P[i + 1] - Q[j + 1]), Math.abs(P[i + 2] - Q[j + 2])) < 70) { hit = true; break; } } if (!hit) bad++; } };
+  lost(A, B); lost(B, A); return {ink, bad, ratio: ink ? bad / ink : 1};
+};
+async function run2() {
+  const SV = 'xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewBox="0 0 400 160"';
+  const cases = {
+    'ไทย ฟอนต์ Loma': '<text x="20" y="80" font-family="Loma" font-size="48">น้ำใจที่ปั๊มกู้ ญุฐู</text>',
+    'ไทยปนอังกฤษ sans-serif': '<text x="20" y="80" font-family="sans-serif" font-size="36">Laisen ลายเส้น 2.0</text>',
+    'serif ตัวหนา': '<text x="20" y="80" font-family="serif" font-weight="700" font-size="40">Bold ตัวหนา</text>',
+    'กึ่งกลางและหมุน': '<text x="200" y="80" font-family="Loma" font-size="34" text-anchor="middle" transform="rotate(-8 200 80)">กึ่งกลางหมุน</text>',
+    'ระยะห่างอักษร': '<text x="20" y="80" font-family="Loma" font-size="30" letter-spacing="6">ลาย ABC</text>',
+    'สองบรรทัดสองสี': '<text x="20" y="50" font-family="Loma" font-size="30" fill="#0f766e">หนึ่ง<tspan fill="#be123c" font-size="44"> ใหญ่</tspan><tspan x="20" dy="1.6em">บรรทัดสอง</tspan></text>',
+    'สีจาก CSS': '<style>text{fill:#7c3aed;stroke:#111827;stroke-width:1}</style><text x="20" y="90" font-family="Loma" font-size="60">สีจากกฎ</text>',
+    'ไล่สี': '<defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs><text x="20" y="90" font-family="Loma" font-size="60" fill="url(#g)">ไล่สีสวย</text>',
+    'เส้นฐานกลาง': '<text x="20" y="80" font-family="Loma" font-size="40" dominant-baseline="middle">กลางแนวตั้ง</text>',
+    'ช่องว่างและขึ้นบรรทัดในโค้ด': '<text x="20" y="80" font-family="Loma" font-size="30">\n   คำแรก   \n  <tspan>คำสอง</tspan>\n </text>',
+  };
+  for (const [name, body] of Object.entries(cases)) {
+    await open(`<svg ${SV}>${body}</svg>`); const a = await paint(); app.run('outlineall'); for (let i = 0; i < 200 && (app.busyOutline || app.texts().length); i++) { await sleep(20); if (!app.busyOutline) break; }
+    const left = app.texts().length, b = await paint(), d = differ(a, b), tip = document.getElementById('toast').textContent;
+    ok(!left && d.ink > 300 && d.ratio < (name.includes('หนา') ? 0.04 : 0.025), 'ข้อความเป็นเส้น: ' + name, `เหลือ ${left} หมึก ${d.ink} ต่าง ${(d.ratio * 100).toFixed(1)}% ${tip}`);
+    out.push([true, `ข้อมูล: ${name} ต่างจากเดิม ${(d.ratio * 100).toFixed(2)}%${/ไม่ตรงกับเดิม/.test(tip) ? ' (ฟอนต์ไม่แน่ใจ)' : ''}`, '']);
+    if (name.startsWith('ไทยปน')) { window.thaiPNG = b.toDataURL(); const e = app.doc.root.querySelector('[aria-label]'); eq(e && e.getAttribute('aria-label'), 'Laisen ลายเส้น 2.0', 'เก็บคำเดิมไว้ใน aria-label'); }
+    app.run('undo'); ok(app.texts().length === 1, 'ย้อนกลับเป็นข้อความ: ' + name);
+  }
+  await open(`<svg ${SV}><defs><path id="p" d="M0 50h300"/></defs><text><textPath href="#p">ตามเส้น</textPath></text></svg>`); app.run('outlineall'); await sleep(200); eq(app.texts().length, 1, 'ข้อความตามเส้นไม่ถูกแตะ'); ok(/ตามเส้น/.test(document.getElementById('toast').textContent), 'บอกเหตุผลที่ไม่แปลง');
+
+  // แปลงรูป
+  const T = await import('/js/tracer.js'), cv = document.createElement('canvas'); cv.width = 240; cv.height = 160; const c = cv.getContext('2d');
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, 240, 160); c.fillStyle = '#dc2626'; c.beginPath(); c.arc(70, 80, 45, 0, 7); c.fill(); c.fillStyle = '#1d4ed8'; c.fillRect(140, 40, 70, 80); c.fillStyle = '#ffffff'; c.fillRect(160, 60, 30, 40);
+  const uri = cv.toDataURL(), img = await T.loadImage(uri), svgOf = r => new Promise((k, no) => { const im = new Image(); im.onload = () => { const q = document.createElement('canvas'); q.width = r.w; q.height = r.h; const g = q.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, r.w, r.h); g.drawImage(im, 0, 0); k(q); }; im.onerror = no; im.src = 'data:image/svg+xml,' + encodeURIComponent(T.traceSvg(r)); });
+  let r = await T.trace(img, {kind: 'logo', colors: 4, detail: 1}); ok(r.paths.length >= 3 && r.paths.length <= 5, 'โลโก้ได้ชิ้นน้อย', r.paths.length + r.paths.map(p => p.fill + p.d.slice(0, 60)).join(' | ')); eq([r.w, r.h], [240, 160], 'ขนาดเท่ารูปเดิม');
+  let d = differ(cv, await svgOf(r)); ok(d.ratio < 0.02, 'รูปที่แปลงเหมือนต้นฉบับ', JSON.stringify(d));
+  ok(r.paths.some(p => (p.d.match(/L/g) || []).length >= 3 && !p.d.includes('C')), 'ขอบตรงเป็นเส้นตรง', r.paths.map(p => p.d.slice(0, 80)).join(' | '));
+  r = await T.trace(img, {kind: 'logo', colors: 4, detail: 1, cut: true}); const q = await svgOf(r); eq(px(q, 175, 80).slice(0, 3), [255, 255, 255], 'สีขาวข้างในยังอยู่เมื่อตัดพื้นหลัง'); ok(r.paths.some(p => p.fill === '#ffffff') === true && !r.paths.some(p => /^M0 0/.test(p.d) && p.fill === '#ffffff'), 'ตัดพื้นหลังออก');
+  r = await T.trace(img, {kind: 'line'}); ok(r.paths.every(p => p.fill === '#000000') && r.paths.length >= 1, 'ลายเส้นเป็นสีดำ'); r = await T.trace(img, {kind: 'photo', colors: 32, detail: 2}); ok(r.paths.length, 'โหมดภาพถ่ายทำงาน');
+  await open(`<svg ${SV}><rect id="bg" width="400" height="160" fill="#eee"/><image id="pic" href="${uri}" x="100" y="20" width="120" height="120"/></svg>`); app.select([$('pic')]); app.run('traceimage');
+  for (let i = 0; i < 100 && !document.querySelector('.dialog .preview:not(.small) img'); i++) await sleep(30); await sleep(60); ok(/ชิ้น/.test(document.querySelector('.dialog').innerText), 'กล่องแปลงรูปบอกจำนวนชิ้น');
+  document.querySelector('.dialog .btn.primary').click(); await sleep(60); eq($('pic').localName, 'g', 'แทนที่รูปเดิมด้วยเส้น'); const pb = box('pic'); close(pb.x, 100, 'อยู่ที่เดิม', 1.5); close(pb.width, 120, 'ขนาดเดิม', 2); close(pb.y, 40, 'คงสัดส่วน กลางกรอบ', 2); app.run('undo'); eq($('pic').localName, 'image', 'ย้อนได้');
+  mock.next = '/x/logo.png'; mock.image = uri; app.doc.savedTop = app.doc.undoStack[app.doc.undoStack.length - 1] || null; await open('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>', '/x/e.svg'); app.file = null; app.run('trace'); for (let i = 0; i < 100 && !document.querySelector('.dialog .preview:not(.small) img'); i++) await sleep(30); await sleep(60); document.querySelector('.dialog .btn.primary').click(); await sleep(100); eq([app.doc.size.w, app.file, app.base(), app.doc.dirty], [240, null, 'logo', true], 'เปิดผลเป็นไฟล์ใหม่ที่ยังไม่บันทึก');
+
+  // AI: ปิดอยู่ก่อน และเปิดด้วยคีย์
+  const A = await import('/js/ai.js'), DLG = () => document.querySelector('.dialog'), until = async f => { for (let i = 0; i < 150 && !f(); i++) await sleep(20); return f(); };
+  const src = await (await fetch('/tests/fixtures/complex.svg')).text(); await open(src); await sleep(50); const s0 = app.doc.serialize();
+  app.select([]); app.run('ai'); await until(() => DLG() && DLG().querySelector('.load')); await sleep(60); ok(!document.querySelector('.model'), 'ยังไม่ต่อเน็ตจนกว่าจะกดโหลด'); DLG().querySelector('.load').click(); await until(() => document.querySelector('.model')); ok(/ออกจากเครื่อง/.test(DLG().innerText) && !mock.asked, 'ครั้งแรกเจอหน้าตั้งค่า บอกว่ารูปออกจากเครื่อง'); eq(DLG().querySelector('input[type=password]') !== null, true, 'ช่องคีย์เป็นแบบซ่อน');
+  DLG().querySelector('input[type=password]').value = 'fake-key-for-test'; document.querySelectorAll('.model')[1].click(); DLG().querySelector('.btn.primary').click(); await until(() => DLG() && DLG().querySelector('textarea')); eq([mock.ai.enabled, mock.ai.model], [true, 'a/one'], 'เปิดใช้แล้ว');
+  mock.reply = {note: 'เปลี่ยนสีและเพิ่มวงกลม', ops: []};
+  const sk = A.sketch(app.doc), ref = id => [...sk.refs].find(([, e]) => e.getAttribute('id') === id)[0];
+  ok(!/HACKED|127\.0\.0\.1|inkscape|เก็บไว้|ทำด้วย|onload|unknown/.test(sk.text), 'แบบร่างที่ส่งไม่มีสคริปต์ ลิงก์ หรือข้อมูลโปรแกรมอื่น', sk.text.slice(0, 300));
+  mock.reply.ops = [{op: 'recolor', map: {'#e11d48': '#fda4af', '#dc2626': '#e11d48'}}, {op: 'set', ref: ref('wave'), attrs: {stroke: '#a78bfa', onclick: 'x()', href: 'http://evil', 'stroke-width': 6}}, {op: 'add', svg: '<defs><linearGradient id="sky"><stop stop-color="#fff"/></linearGradient></defs><circle cx="200" cy="50" r="20" fill="url(#sky)" onclick="HACKED=5"/><script>window.top.HACKED=7<\/script><image href="http://127.0.0.1:1/a.png"/><rect x="1" y="1" width="5" height="5" fill="url(http://evil/x)" style="fill:url(http://evil);stroke:red"/>'}, {op: 'text', ref: ref('thai'), text: 'สวัสดี'}, {op: 'remove', ref: 999}, {op: 'run', code: 'x'}, null, {op: 'move', ref: ref('sq'), dx: 5}, {op: 'replace', ref: ref('tri'), svg: '<path d="M0 0L10 0L10 10Z" fill="#000"/>'}];
+  DLG().querySelector('textarea').value = 'ทำให้สดใส'; DLG().querySelector('.btn.primary').click(); await until(() => document.querySelectorAll('.pair figure').length === 2); await sleep(60);
+  eq(app.doc.serialize(), s0, 'ดูตัวอย่างแล้วไฟล์ยังไม่เปลี่ยน'); ok(/เปลี่ยนสีและเพิ่มวงกลม/.test(DLG().innerText) && /ข้าม 3/.test(DLG().innerText) && /0\.0042/.test(DLG().innerText), 'บอกสิ่งที่ทำ สิ่งที่ข้าม และค่าใช้จ่าย', DLG().innerText.slice(0, 500));
+  ok(mock.asked.prompt.includes('ทำให้สดใส') && atob(mock.asked.png).startsWith('\x89PNG') && !mock.asked.prompt.includes('fake-key'), 'ส่งคำสั่ง แบบร่าง และภาพ ไม่มีคีย์');
+  [...DLG().querySelectorAll('.btn')].find(x => /ใช้แบบนี้/.test(x.textContent)).click(); await sleep(80); const s1 = app.doc.serialize();
+  eq(D.getProp(app.doc, $('box'), 'fill'), 'rgb(253, 164, 175)', 'AI เปลี่ยนสีใน CSS'); eq(D.getProp(app.doc, $('clipped'), 'fill'), 'rgb(225, 29, 72)', 'สลับสีไม่ทับกันเอง'); eq($('thai').textContent, 'สวัสดี', 'AI แก้ข้อความ');
+  ok(app.doc.byId('sky-2') && s1.includes('url(#sky-2)'), 'เฉดสีใหม่ไม่ทับของเดิม'); ok(!/HACKED=5|HACKED=7|evil\/|a\.png|x\(\)/.test(s1) && window.HACKED === undefined, 'สคริปต์และลิงก์จาก AI ไม่เข้าไฟล์', (s1.match(/[\s\S]{0,60}(HACKED=5|HACKED=7|evil\/|a\.png|x\(\))[\s\S]{0,20}/g) || []).join(' ~ ')); ok(s1.includes('window.top.HACKED = 2') && s1.includes('unknown:thing'), 'ของเดิมในไฟล์ยังอยู่'); eq($('tri').getAttribute('d'), 'M0 0L10 0L10 10Z', 'วาดใหม่แทนชิ้นเดิม'); close(box('tri').x, 0, 'ชิ้นที่วาดใหม่ในกลุ่มที่หมุนอยู่ถูกที่', 0.1);
+  app.run('undo'); eq(app.doc.serialize(), s0, 'ย้อนสิ่งที่ AI ทำได้ในครั้งเดียว');
+  // เฉพาะชิ้นที่เลือก หยุดกลางคัน และข้อผิดพลาด
+  app.scope = $('box').parentNode; app.select([$('box')]); const only = A.sketch(app.doc, [$('box')]); eq([only.refs.size, /wave|thai|sky/.test(only.text)], [1, false], 'เลือกชิ้นเดียว ส่งแค่ชิ้นนั้น');
+  app.run('ai'); await until(() => DLG() && DLG().querySelector('textarea')); DLG().querySelector('textarea').value = 'x'; mock.reply = 'wait'; DLG().querySelector('.btn.primary').click(); await until(() => /หยุด/.test(DLG().innerText)); await sleep(400); [...DLG().querySelectorAll('.btn')].find(x => x.textContent === 'หยุด').click(); await until(() => /หยุดแล้ว/.test(DLG().innerText)); ok(/หยุดแล้ว/.test(DLG().innerText), 'หยุดได้');
+  mock.reply = 'ai-402'; DLG().querySelector('.btn.primary').click(); await until(() => /เครดิต.*ไม่พอ/.test(DLG().innerText)); ok(/ไม่พอ/.test(DLG().innerText), 'บอกข้อผิดพลาดเป็นภาษาคน');
+  mock.reply = {ops: [{op: 'recolor', map: {'#e11d48': '#000001'}}]}; DLG().querySelector('.btn.primary').click(); await until(() => document.querySelectorAll('.pair figure').length === 2); [...DLG().querySelectorAll('.btn')].find(x => /ใช้แบบนี้/.test(x.textContent)).click(); await sleep(60); eq(D.getProp(app.doc, $('box'), 'fill'), 'rgb(0, 0, 1)', 'เปลี่ยนสีเฉพาะชิ้น'); ok(app.doc.serialize().includes('.red { fill: #e11d48'), 'ไม่แตะ CSS ที่ใช้ร่วม'); app.run('undo');
+  ok(!JSON.stringify(mock.saved).includes('fake-key') && !(mock.settings || '').includes('fake-key'), 'คีย์ไม่อยู่ในไฟล์หรือการตั้งค่าทั่วไป');
+}
 const C2 = el => { const b = E.rootBox(app.doc, el); return S(b.x + b.width / 2, b.y + b.height / 2); };
 try { await run(); } catch (e) { ok(false, 'ชุดทดสอบล้ม', e.stack || e); }
+try { await run2(); } catch (e) { ok(false, 'ชุดทดสอบ 0.2 ล้ม', e.stack || e); }
 for (const e of window.errors || []) ok(false, 'ข้อผิดพลาดในหน้า', e);
 await fetch('/result', {method: 'POST', body: JSON.stringify({out, png: window.thaiPNG || ''})});

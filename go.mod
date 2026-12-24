@@ -4,7 +4,10 @@ go 1.27.5
 
 require (
 	github.com/gen2brain/webp v0.6.4
+	github.com/go-text/typesetting v0.3.5
 	github.com/wailsapp/wails/v2 v2.17.4
+	golang.org/x/image v0.49.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 )
 
@@ -36,5 +39,4 @@ require (
 	github.com/wailsapp/go-webview2 v1.0.22 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
 	golang.org/x/net v0.60.0 // indirect
-	golang.org/x/sys v0.48.0 // indirect
 )
