@@ -12,6 +12,7 @@ window.go = {main: {App: {
   AIStatus: () => later({...mock.ai}), AIModels: async () => mock.models, AIEnable: async (key, m, no) => { if (!key && !mock.ai.hasKey) throw 'ai-key'; mock.ai = {enabled: true, hasKey: true, model: m.id, vision: m.vision, noTrain: no}; },
   AIForget: async () => { mock.ai = {enabled: false, hasKey: false, model: '', vision: false, noTrain: true}; }, AICancel: () => { mock.cancel && mock.cancel('ai-canceled'); return later(); }, AIKeyPage: () => later(),
   AIAsk: (sys, prompt, png) => { mock.asked = {sys, prompt, png}; return new Promise((ok, no) => { mock.cancel = no; const r = mock.reply; if (r === 'wait') return; setTimeout(() => typeof r === 'string' ? no(r) : ok({text: JSON.stringify(r), cost: 0.0042, model: 'x'}), 20); }); },
+  FaviconDialog: () => later(mock.next), FaviconExisting: () => later(mock.icons ? ['favicon.ico'] : []), Favicon: async (dir, s) => { mock.icons = {dir, ...s}; return ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'site.webmanifest']; },
   Assoc: () => later({...mock.assoc}), AssocAdd: async () => { Object.assign(mock.assoc, {added: true, here: true, missing: false}); }, AssocRemove: async () => { Object.assign(mock.assoc, {added: false, here: false}); }, AssocSettings: async () => { mock.settingsOpened = true; },
   SaveSettings: s => { mock.settings = s; return later(); }, SetDirty: d => { mock.dirty = d; return later(); }, Fonts: () => later(['Loma', 'Sarabun', 'Unifont']),
 }}};

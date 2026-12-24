@@ -15,7 +15,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 )
 
-var version = "0.3.0"
+var version = "0.4.0"
 
 //go:embed all:ui
 var embedded embed.FS
