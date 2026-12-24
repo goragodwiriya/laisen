@@ -241,7 +241,7 @@ async function run2() {
 }
 // ---- ชุด 0.3: หน้าโค้ด การเคลื่อนไหว เปิดจาก File Explorer
 async function run3() {
-  const src = await (await fetch('/tests/fixtures/complex.svg')).text(), until = async f => { for (let i = 0; i < 200 && !f(); i++) await sleep(20); return f(); }, V = app.code, DLG = () => document.querySelector('.dialog');
+  const src = (await (await fetch('/tests/fixtures/complex.svg')).text()).replace(/\r\n/g, '\n'), until = async f => { for (let i = 0; i < 200 && !f(); i++) await sleep(20); return f(); }, V = app.code, DLG = () => document.querySelector('.dialog');
   const press = re => [...DLG().querySelectorAll('.btn')].find(b => re.test(b.textContent)).click();
   // ตัวอักษรเดิมทั้งไฟล์
   await open(src); eq(app.doc.serialize(), src, 'เปิดแล้วไม่แก้ ได้ข้อความเดิมทุกตัวอักษร'); eq(app.doc.saveText(), src, 'บันทึกได้ข้อความเดิม');
